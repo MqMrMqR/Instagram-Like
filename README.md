@@ -4,6 +4,10 @@ SwiftUI · iPhone · iOS 17+
 
 An unofficial Instagram UI replica for iPhone. Explore a feed, Reels, stories, messages, profiles and creator insights using local demo data. No Instagram login, API key or server is required.
 
+**[Download the iPhone IPA](https://github.com/MqMrMqR/Instagram-Like/releases/latest/download/Instagram-Like.ipa)** · [Release notes](https://github.com/MqMrMqR/Instagram-Like/releases/latest) · [Contribute](#contribute)
+
+The IPA is unsigned. Sign it with your own Apple development credentials before installing it on an iPhone. To try it in Simulator, [run the project in Xcode](#try-it).
+
 <p align="center">
   <img src="Preview/Home.png" width="30%" alt="Home feed">
   <img src="Preview/Inbox.png" width="30%" alt="Messages and notes">
@@ -40,6 +44,18 @@ For a physical device, use your own development team and a unique bundle identif
 - **Settings → Accounts → Import Connections** reads a JSON file you choose and adds up to 50 usernames per import. No personal exports are included.
 - Backups can contain messages, media, account information and manually selected locations. Treat them as private. Integrity checks do not encrypt backups.
 - Opening a web link that you add can launch the system browser. Photos and Files use the system pickers.
+
+## Contribute
+
+**First pull request? Welcome!** If you spot a detail that feels off, a small fix is a great place to start. [Report a bug or suggest an idea](https://github.com/MqMrMqR/Instagram-Like/issues/new) or [open a pull request](https://github.com/MqMrMqR/Instagram-Like/compare) directly.
+
+- **Design** · Compare the Notes bubbles on small and large iPhones. Share a screenshot or adjust the spacing.
+- **Accessibility** · Try navigating the floating dock with VoiceOver. Improve a label or the focus order.
+- **Testing** · Add a regression test for a tricky crop, a map pin or a note that wraps across lines.
+
+**AI-assisted contributions are welcome.** Feel free to use AI for code, tests, design ideas or documentation. Review the changes yourself and tell us what you tested. Keep private conversations, signing credentials and personal exports out of prompts and commits.
+
+Fork the repo, make a focused change on a branch and open a PR against `main`. Include a before-and-after screenshot for visual changes if you can. Draft PRs are welcome if you want feedback along the way.
 
 ## Check a clean checkout
 
