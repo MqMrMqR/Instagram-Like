@@ -18,7 +18,7 @@ Made with [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/).
 
 | Local resource | Derived from | Format |
 | --- | --- | --- |
-| `InstagramLike/Media/cities.tsv` | [Populated places, 1:10m](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-populated-places/) v5.1.2 | One tab-separated row per place. Fields are English name, Arabic name, country, region, latitude, longitude and optional aliases. |
+| `InstagramLike/Media/cities.tsv` | [Populated places, 1:10m](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-populated-places/) v5.1.2 | One tab-separated row per place. Fields are English name, country, region, latitude, longitude and optional aliases. |
 | `InstagramLike/Media/world.map` | [Land](https://www.naturalearthdata.com/downloads/50m-physical-vectors/50m-land/) v4.1.0, [lakes](https://www.naturalearthdata.com/downloads/50m-physical-vectors/50m-lakes-reservoirs/) v5.0.0 and [boundary lines](https://www.naturalearthdata.com/downloads/50m-cultural-vectors/) v5.1.0, all at 1:50m | Each row starts with `land`, `lake` or `line` followed by simplified Web Mercator x/y pairs in units of 1/100000 of the world width. |
 
 The files are bundled with the project. No map service, access token or runtime download is used.

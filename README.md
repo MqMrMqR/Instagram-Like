@@ -1,6 +1,6 @@
 # Instagram-Like
 
-[العربية](README.ar.md) · SwiftUI · iPhone · iOS 17+
+SwiftUI · iPhone · iOS 17+
 
 An unofficial Instagram UI replica for iPhone. Explore a feed, Reels, stories, messages, profiles and creator insights using local demo data. No Instagram login, API key or server is required.
 
@@ -29,7 +29,7 @@ For a physical device, use your own development team and a unique bundle identif
 | Home and Reels | Swipe between tabs, scroll to shrink the floating dock, open stories and play bundled videos. |
 | Profile | Change the avatar, crop photos, edit post dates and captions, or create another local account. |
 | Messages | Try chat folders, replies, reactions, notes and map pins. Each account keeps its own conversations. |
-| Notes map | Search for a city in English or Arabic, enter coordinates such as `24.7, 46.7`, or tap the map to place a pin. |
+| Notes map | Search for a city by name, enter coordinates such as `24.7, 46.7`, or tap the map to place a pin. |
 | Creator dashboard | Tap the settings gear to edit simulated statistics and apply follower-based presets. |
 | Settings | Import media, manage local accounts, export a backup or recover a previous save. |
 
@@ -53,7 +53,7 @@ xcodebuild -project InstagramLike.xcodeproj -scheme InstagramLike \
   CODE_SIGNING_ALLOWED=NO build
 ```
 
-The first check reviews the file set and selected settings. It does not inspect a repository’s history or the GitHub account used to publish it. The test script checks map placement, bilingual search, note handling and crop geometry.
+The first check reviews the file set and selected settings. It does not inspect a repository’s history or the GitHub account used to publish it. The test script checks map placement, city search, note handling and crop geometry.
 
 To generate and verify an **unsigned** iPhone package with the example bundle identifier, use a new output path.
 
