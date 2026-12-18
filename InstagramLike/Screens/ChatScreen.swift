@@ -283,7 +283,6 @@ struct ChatScreen: View {
                     bottomLeadingRadius: !message.outgoing && nextSame ? 5 : 22,
                     bottomTrailingRadius: message.outgoing && nextSame ? 5 : 22,
                     topTrailingRadius: message.outgoing && previousSame ? 5 : 22))
-                .environment(\.layoutDirection, message.text.range(of: #"\p{Arabic}"#, options: .regularExpression) != nil ? .rightToLeft : .leftToRight)
                 .textSelection(.enabled)
         }
     }

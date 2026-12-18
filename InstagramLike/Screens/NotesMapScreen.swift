@@ -365,9 +365,8 @@ struct NotePlacePicker: View {
                                 Image(systemName: "mappin.and.ellipse").foregroundStyle(NoteTone.seafoam.color)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(item.place.name).font(.system(size: 15, weight: .medium)).lineLimit(1)
-                                    let detail = [item.arabic, item.region].filter { !$0.isEmpty }.joined(separator: " · ")
-                                    if !detail.isEmpty {
-                                        Text(detail).font(.caption).foregroundStyle(Palette.muted).lineLimit(2)
+                                    if !item.region.isEmpty {
+                                        Text(item.region).font(.caption).foregroundStyle(Palette.muted).lineLimit(2)
                                     }
                                 }
                             }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 15)

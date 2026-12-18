@@ -63,8 +63,8 @@ struct ExploreScreen: View {
             case .all: return true
             case .music, .chess, .comedy:
                 let words = post.username + " " + post.caption + " " + (post.tags ?? "")
-                let searchTerms = topic == .music ? ["music", "song", "موسيقى"] :
-                    (topic == .chess ? ["chess", "شطرنج"] : ["absurd", "humor", "comedy", "sketch", "meme", "funny"])
+                let searchTerms = topic == .music ? ["music", "song"] :
+                    (topic == .chess ? ["chess"] : ["absurd", "humor", "comedy", "sketch", "meme", "funny"])
                 return searchTerms.contains { words.localizedCaseInsensitiveContains($0) }
             case .following: return studio.follows(post.username, owner: owner)
             case .photos: return post.type != "reel" && post.mediaIDs.first.map { studio.media($0)?.kind == "image" } == true
