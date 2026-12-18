@@ -116,6 +116,9 @@ enum ChatScrollMetrics {
         do {
             if let saved = try self.studio.loadArchive(SocialArchive.self, name: "social.json") {
                 apply(saved, owner: owner)
+                if saved.inboxes?.contains(where: { savedInboxes[$0.key]?.notes != $0.value.notes }) == true {
+                    persist()
+                }
             } else {
                 let chats = defaults.data(forKey: key + ".chats")
                 let comments = defaults.data(forKey: key + ".comments")

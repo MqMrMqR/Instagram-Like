@@ -1,4 +1,5 @@
 import SwiftUI
+import CryptoKit
 import Darwin
 import AVFoundation
 import UniformTypeIdentifiers
@@ -176,19 +177,37 @@ struct SocialArchive: Codable {
     var inbox: [String: ConversationState]?
     var inboxes: [String: SavedInbox]?
 
+    private static let sampleNotes = [
+        PublicProfile.owner.username: "Just curious…",
+        DemoIdentity.orbit.handle: "Golden hour ☀️",
+        DemoIdentity.prism.handle: "Coffee and rain ☕️",
+        DemoIdentity.melody.handle: "♫ On repeat",
+        DemoIdentity.lens.handle: "Film day 🎬",
+        DemoIdentity.pixel.handle: "Any plans today?"
+    ]
+
+    // Match only unedited defaults shipped in build 6, even when restoring
+    // a backup with several inboxes. Never recreate a deleted note.
+    private static let legacyNoteDigests = [
+        DemoIdentity.prism.handle: "994a98db3f7d6edaa1ead53e9ec971868aaef78c39920e7b175ae1508edefa73",
+        DemoIdentity.pixel.handle: "5b80dfeaedce38f38831dba6f67a6c349617fee2a11ac9767824ace41fcec3aa"
+    ]
+
     func scoped(to owner: String) -> SocialArchive {
-        guard inboxes == nil else { return self }
+        if let inboxes {
+            var archive = self
+            for (account, inbox) in inboxes where inbox.usesSamples {
+                for (name, digest) in Self.legacyNoteDigests {
+                    guard inbox.noteDetails?[name] == nil, let text = inbox.notes[name] else { continue }
+                    let hash = SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
+                    if hash == digest { archive.inboxes?[account]?.notes[name] = Self.sampleNotes[name] }
+                }
+            }
+            return archive
+        }
         let samples = owner == PublicProfile.owner.username
-        let sampleNotes: [String: String] = samples ? [
-            owner: "Just curious…",
-            DemoIdentity.orbit.handle: "Golden hour ☀️",
-            DemoIdentity.prism.handle: "قهوة ومطر ☕️",
-            DemoIdentity.melody.handle: "♫ On repeat",
-            DemoIdentity.lens.handle: "Film day 🎬",
-            DemoIdentity.pixel.handle: "وش خططكم اليوم؟"
-        ] : [:]
         let migrated = SavedInbox(conversations: conversations, incomingMode: incomingMode, inbox: inbox ?? [:],
-                                  messagesReset: messagesReset ?? false, usesSamples: samples, notes: sampleNotes)
+                                  messagesReset: messagesReset ?? false, usesSamples: samples, notes: samples ? Self.sampleNotes : [:])
         return SocialArchive(conversations: [:], comments: comments, incomingMode: [:], inboxes: [owner: migrated])
     }
 }

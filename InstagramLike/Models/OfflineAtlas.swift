@@ -54,27 +54,22 @@ struct AtlasCamera: Equatable {
 struct AtlasCity: Identifiable {
     let id: Int
     let place: NotePlace
-    let arabic: String
     let region: String
     let aliases: String
     let point: CGPoint
     let nameKey: String
-    let arabicKey: String
 
-    init(id: Int, place: NotePlace, arabic: String = "", region: String, aliases: String = "") {
+    init(id: Int, place: NotePlace, region: String, aliases: String = "") {
         self.id = id
         self.place = place
-        self.arabic = arabic
         self.region = region
         self.point = place.worldPoint
         self.nameKey = Self.normalized(place.name)
-        self.arabicKey = Self.normalized(arabic)
         self.aliases = Self.normalized(aliases + " " + region)
     }
 
     static func normalized(_ value: String) -> String {
         value.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US_POSIX"))
-            .replacingOccurrences(of: "ة", with: "ه").replacingOccurrences(of: "ـ", with: "")
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
@@ -92,12 +87,12 @@ struct OfflineAtlas {
         }
         cities = read("cities.tsv").split(separator: "\n").enumerated().compactMap { id, row in
             let cells = row.split(separator: "\t", omittingEmptySubsequences: false)
-            guard (6...7).contains(cells.count), let lat = Double(cells[4]), let lon = Double(cells[5]) else { return nil }
+            guard (5...6).contains(cells.count), let lat = Double(cells[3]), let lon = Double(cells[4]) else { return nil }
             let place = NotePlace(latitude: lat, longitude: lon, name: String(cells[0].prefix(80)))
             guard place.isValid else { return nil }
-            let parts = [cells[3], cells[2]].filter { !$0.isEmpty && $0 != cells[0] }
-            return AtlasCity(id: id, place: place, arabic: String(cells[1]),
-                             region: parts.joined(separator: ", "), aliases: cells.count == 7 ? String(cells[6]) : "")
+            let parts = [cells[2], cells[1]].filter { !$0.isEmpty && $0 != cells[0] }
+            return AtlasCity(id: id, place: place,
+                             region: parts.joined(separator: ", "), aliases: cells.count == 6 ? String(cells[5]) : "")
         }
         let land = CGMutablePath(), water = CGMutablePath(), lines = CGMutablePath()
         for row in read("world.map").split(separator: "\n") {
@@ -119,12 +114,9 @@ struct OfflineAtlas {
     func search(_ text: String) -> [AtlasCity] {
         let term = AtlasCity.normalized(text)
         guard !term.isEmpty else { return [] }
-        let components = term.replacingOccurrences(of: "٫", with: ".")
-            .split(whereSeparator: { $0.isWhitespace || $0 == "," || $0 == "،" })
+        let components = term.split(whereSeparator: { $0.isWhitespace || $0 == "," })
         if components.count == 2 {
-            let values = components.compactMap { component -> Double? in
-                Double(component.map { $0.wholeNumberValue.map(String.init) ?? String($0) }.joined())
-            }
+            let values = components.compactMap { Double($0) }
             if values.count == 2 {
                 let point = NotePlace(latitude: values[0], longitude: values[1], name: String(text.prefix(80)))
                 return point.isValid ? [AtlasCity(id: -1, place: point, region: "Coordinates")] : []
@@ -132,10 +124,10 @@ struct OfflineAtlas {
         }
         var exact = [AtlasCity](), prefixes = [AtlasCity](), partial = [AtlasCity]()
         for city in cities {
-            if city.nameKey == term || city.arabicKey == term { exact.append(city) }
-            else if prefixes.count < 8 && (city.nameKey.hasPrefix(term) || city.arabicKey.hasPrefix(term)) {
+            if city.nameKey == term { exact.append(city) }
+            else if prefixes.count < 8 && city.nameKey.hasPrefix(term) {
                 prefixes.append(city)
-            } else if partial.count < 8 && (city.nameKey.contains(term) || city.arabicKey.contains(term) || city.aliases.contains(term)) {
+            } else if partial.count < 8 && (city.nameKey.contains(term) || city.aliases.contains(term)) {
                 partial.append(city)
             }
         }
