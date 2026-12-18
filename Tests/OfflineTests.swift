@@ -1,0 +1,63 @@
+import Foundation
+
+@main
+enum OfflineTests {
+    static func main() {
+        let directory = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
+        let atlas = OfflineAtlas(directory: directory)
+        precondition(!atlas.coast.isEmpty && !atlas.lakes.isEmpty && !atlas.borders.isEmpty)
+        precondition(atlas.cities.count == 7_341)
+        precondition(atlas.search("الرياض").first?.place.name == "Riyadh")
+        precondition(atlas.search("جده").first?.place.name == "Jeddah")
+        precondition(atlas.search("  LoNdOn ").first?.region.contains("United Kingdom") == true)
+        precondition(atlas.search("Tokyo").first?.place.name == "Tokyo")
+        precondition(atlas.search("٢٤٫٧، ٤٦٫٧").first?.place.latitude == 24.7)
+        precondition(atlas.search("-33.9, 151.2").first?.place.longitude == 151.2)
+        precondition(atlas.search("91, 20").isEmpty && atlas.search("20, -190").isEmpty)
+        precondition(atlas.search("  ").isEmpty)
+        print("PASS  Offline cities, Arabic and English search, coordinate input")
+
+        let focus = CGPoint(x: 130, y: 140)
+        for size in [CGSize(width: 300, height: 210), CGSize(width: 430, height: 500)] {
+            let start = AtlasCamera()
+            let point = focus.applying(start.transform(in: size).inverted())
+            let closer = start.moved(by: .zero, magnification: 3, anchor: focus, in: size)
+            let scaled = point.applying(closer.transform(in: size))
+            precondition(abs(scaled.x - focus.x) < 0.00001 && abs(scaled.y - focus.y) < 0.00001)
+            let dragged = closer.moved(by: CGSize(width: 5, height: -4), magnification: 1, anchor: focus, in: size)
+            let moved = point.applying(dragged.transform(in: size))
+            precondition(abs(moved.x - focus.x - 5) < 0.00001 && abs(moved.y - focus.y + 4) < 0.00001)
+            for city in atlas.cities {
+                guard let result = NotePlace(worldPoint: city.point) else { fatalError("Invalid city") }
+                precondition(abs(result.latitude - city.place.latitude) < 0.00001)
+                precondition(abs(result.longitude - city.place.longitude) < 0.00001)
+            }
+            let places = [NotePlace(latitude: 24.7, longitude: 46.7), NotePlace(latitude: 51, longitude: -1)]
+            let transform = AtlasCamera.fit(places).transform(in: size)
+            for place in places {
+                precondition(CGRect(origin: .zero, size: size).contains(place.worldPoint.applying(transform)))
+            }
+        }
+        print("PASS  Pan, pinch anchor, pin placement and geographic round trips")
+
+        let point = NotePlace(latitude: 24.7, longitude: 46.7)
+        let pins = [NotePin(id: "a", place: point), NotePin(id: "b", place: point),
+                    NotePin(id: "c", place: NotePlace(latitude: .nan, longitude: 0))]
+        let groups = NotePin.grouped(pins)
+        precondition(groups.count == 1 && groups[0].count == 2)
+        var note = InboxNote(text: "   " + String(repeating: "🌕", count: 70))
+        note.details.place = point
+        let saved = note.preparedForSaving()
+        precondition(saved.text.count == InboxNote.limit && saved.details.place == point)
+        print("PASS  Note limits, pins, overlap grouping and invalid locations")
+
+        let image = CGSize(width: 1280, height: 720)
+        for ratio in [0.8, 1.0, 1.91] {
+            let viewport = ImageCropGeometry.viewport(in: CGSize(width: 390, height: 420), ratio: ratio)
+            let crop = ImageCropGeometry(image: image, viewport: viewport, zoom: 1.6,
+                                         offset: CGSize(width: 5_000, height: -2_000))
+            precondition(!crop.pixelRect.isEmpty && CGRect(origin: .zero, size: image).contains(crop.pixelRect))
+        }
+        print("PASS  Crop bounds for portrait, square and landscape posts")
+    }
+}

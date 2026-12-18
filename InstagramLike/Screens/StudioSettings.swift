@@ -1,0 +1,988 @@
+import SwiftUI
+import PhotosUI
+import UniformTypeIdentifiers
+
+struct StudioSettingsScreen: View {
+    @ObservedObject private var studio = PreviewStudio.shared
+    @EnvironmentObject private var accounts: AccountStore
+    @EnvironmentObject private var social: PreviewSocialStore
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage("instagramlike.haptics.enabled") private var haptics = true
+    @State private var importing = false
+    @State private var exporting = false
+    @State private var exportURL: URL?
+    @State private var backupBusy = false
+    @State private var message: String?
+    @State private var reset: String?
+    @State private var pendingImport: URL?
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Toggle("Enable Customization", isOn: Binding(get: { studio.state.enabled }, set: { studio.setCustomization($0) }))
+                } footer: { Text("Turn off to preview the original sample feed without losing your saved changes.") }
+                Section {
+                    NavigationLink("Accounts") { StudioAccountsHome() }
+                    NavigationLink("Posts") { StudioPostsHome() }
+                    NavigationLink("Activity") { StudioActivityList() }
+                    NavigationLink("Media Library") { StudioMediaLibrary() }
+                }.disabled(!studio.state.enabled)
+                Section {
+                    Button("Export Backup") {
+                        backupBusy = true
+                        Task {
+                            do { exportURL = try await studio.exportSave(accounts: accounts, social: social); exporting = true }
+                            catch { message = error.localizedDescription }; backupBusy = false
+                        }
+                    }
+                    Button("Import Backup") { importing = true }
+                    Button("Recover Previous Save") {
+                        backupBusy = true
+                        Task {
+                            do { try await studio.recoverPrevious(accounts: accounts, social: social); message = "Previous save restored." }
+                            catch { message = error.localizedDescription }; backupBusy = false
+                        }
+                    }.disabled(!studio.hasRecovery)
+                } header: { Text("Backup") } footer: {
+                    Text("Includes accounts, saved posts, conversations, attachments, notes, map pins and imported media. Keep exported files private. Import checks the file and saves a recovery copy before replacing local data.")
+                }
+                Section {
+                    Button("Reset Messages", role: .destructive) { reset = "Messages" }
+                    Button("Reset Feed", role: .destructive) { reset = "Feed" }
+                }
+                if backupBusy { Section { ProgressView("Processing save… Keep the app open.") } }
+                Section("Interaction") { Toggle("Haptic Feedback", isOn: $haptics) }
+                if let error = studio.errorMessage { Section("Storage Error") { Text(error).foregroundStyle(.orange) } }
+            }.disabled(backupBusy).interactiveDismissDisabled(backupBusy).navigationTitle("Settings").navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.disabled(backupBusy) } }
+        }.interactiveDismissDisabled(backupBusy).preferredColorScheme(.dark).environment(\.locale, Locale(identifier: "en_US"))
+            .environment(\.layoutDirection, .leftToRight)
+            .onAppear { studio.migrateSamples() }
+            .fileMover(isPresented: $exporting, file: exportURL) { result in
+                if case .failure(let error) = result { message = error.localizedDescription }
+                if let folder = exportURL?.deletingLastPathComponent() { try? FileManager.default.removeItem(at: folder) }; exportURL = nil
+            }
+            .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
+                switch result {
+                case .failure(let error): message = error.localizedDescription
+                case .success(let url): pendingImport = url
+                }
+            }
+            .confirmationDialog("Restore This Backup?", isPresented: Binding(get: { pendingImport != nil }, set: { if !$0 { pendingImport = nil } }), titleVisibility: .visible, presenting: pendingImport) { url in
+                Button("Restore Backup", role: .destructive) { restoreBackup(url) }
+            } message: { _ in
+                Text("This replaces local accounts, posts, notes, and conversations. You can undo it with Recover Previous Save.")
+            }
+            .alert("Backup", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) { Button("OK") { message = nil } } message: { Text(message ?? "") }
+            .confirmationDialog("Reset \(reset ?? "")?", isPresented: Binding(get: { reset != nil }, set: { if !$0 { reset = nil } }), titleVisibility: .visible) {
+                Button("Reset \(reset ?? "")", role: .destructive) {
+                    let target = reset; reset = nil; backupBusy = true
+                    Task {
+                        do {
+                            try await studio.makeRecoveryCopy(accounts: accounts, social: social)
+                            if target == "Messages" { social.resetMessages() }
+                            else { studio.resetFeed(); social.resetFeedComments() }
+                        } catch { message = error.localizedDescription }
+                        backupBusy = false
+                    }
+                }
+            } message: {
+                Text(reset == "Messages" ? "Deletes conversations and sending preferences for the current account. A recovery copy is saved first." : "Restores sample posts and clears feed comments and activity. Accounts, imported files, and messages are kept. A recovery copy is saved first.")
+            }
+    }
+    private func restoreBackup(_ url: URL) {
+        pendingImport = nil
+        backupBusy = true
+        Task {
+            let access = url.startAccessingSecurityScopedResource()
+            defer {
+                if access { url.stopAccessingSecurityScopedResource() }
+                backupBusy = false
+            }
+            do {
+                try await studio.restoreSave(url, accounts: accounts, social: social)
+                message = "Backup restored."
+            } catch { message = error.localizedDescription }
+        }
+    }
+
+}
+struct StudioAccountsHome: View {
+    @EnvironmentObject private var accounts: AccountStore
+    var body: some View {
+        List {
+            NavigationLink("My Account") { StudioAccountEditor(profile: accounts.current, isOwn: true) }
+            NavigationLink("Add Accounts") { StudioAccountList() }
+            NavigationLink("Import Connections") { ConnectionsImportScreen() }
+        }.navigationTitle("Accounts")
+    }
+}
+struct StudioPostsHome: View {
+    var body: some View {
+        List {
+            ForEach(["home", "reels", "explore"], id: \.self) { place in
+                NavigationLink(place == "home" ? "Home" : place.capitalized) { StudioPostList(location: place) }
+            }
+            NavigationLink("All Posts") { StudioPostList() }
+        }.navigationTitle("Posts")
+    }
+}
+struct StudioPostList: View {
+    var location: String? = nil
+    var username: String? = nil
+    @ObservedObject private var studio = PreviewStudio.shared
+    @EnvironmentObject private var accounts: AccountStore
+    private var values: [StudioPost] { studio.editablePosts(location: location, username: username) }
+    private var title: String { location == "story" ? "Stories" : location == nil ? "Posts" : location!.capitalized }
+    var body: some View {
+        List {
+            NavigationLink("Add \(location == "story" ? "Story" : "Post")") {
+                StudioPostEditor(post: StudioPost(id: studio.nextPostID(), username: username ?? accounts.current.username, mediaIDs: [],
+                    placements: [location ?? "profile"], contentType: location == "reels" ? "reel" : "post"), username: username ?? accounts.current.username)
+            }
+            Section("Current \(title)") {
+                ForEach(values) { post in
+                    NavigationLink { StudioPostEditor(post: post, username: post.username) } label: {
+                        HStack(spacing: 12) {
+                            MediaThumbnail(content: studio.content(post.mediaIDs.first ?? "photo1")).frame(width: 45, height: 58).clipped()
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(post.type == "reel" ? "Reel · @" + post.username : "Post · @" + post.username)
+                                Text(post.caption.isEmpty ? "No caption" : post.caption).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                                if post.closeFriendsOnly == true { Label("Close Friends Only", systemImage: "star.fill").font(.caption2).foregroundStyle(.green) }
+                            }
+                        }
+                    }
+                }.onDelete { offsets in offsets.map { values[$0].id }.forEach(studio.removePost) }
+            }
+        }.navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+            .toolbar { EditButton() }.onAppear { studio.migrateSamples() }
+    }
+}
+struct StudioPostEditor: View {
+    @ObservedObject private var studio = PreviewStudio.shared
+    @EnvironmentObject private var accounts: AccountStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var post: StudioPost
+    @State private var picker = false
+    @State private var error: String?
+    @State private var crop: StudioCropRequest?
+    init(post: StudioPost? = nil, username: String) { _post = State(initialValue: post ?? StudioPost(id: PreviewStudio.shared.nextPostID(), username: username, mediaIDs: [])) }
+    var body: some View {
+        Form {
+            Section("Content") {
+                NavigationLink { StudioAuthorPicker(username: $post.username) } label: { LabeledContent("Author", value: "@" + post.username) }
+                TextField("Caption", text: $post.caption, axis: .vertical).lineLimit(3...7)
+                TextField("Tags", text: optional($post.tags)).textInputAutocapitalization(.never).autocorrectionDisabled()
+                Picker("Type", selection: Binding(get: { post.type }, set: { post.contentType = $0 })) {
+                    Text("Post").tag("post"); Text("Reel").tag("reel")
+                }.pickerStyle(.menu)
+                Toggle("Close Friends Only", isOn: Binding(get: { post.closeFriendsOnly ?? false }, set: { post.closeFriendsOnly = $0 }))
+                Button("Add Photo or Video") { picker = true }
+                ForEach(Array(post.mediaIDs.enumerated()), id: \.offset) { index, id in
+                    HStack {
+                        MediaThumbnail(content: studio.content(id)).frame(width: 55, height: 68).clipped()
+                        Text(studio.media(id)?.title ?? id).font(.caption)
+                        Spacer()
+                        if studio.media(id)?.kind == "image" {
+                            Button("Crop", systemImage: "crop") { crop = StudioCropRequest(content: studio.content(id), title: studio.media(id)?.title ?? "Photo", mediaIndex: index) }
+                                .labelStyle(.iconOnly).buttonStyle(.borderless).accessibilityLabel("Crop photo \(index + 1)")
+                        }
+                        Button(role: .destructive) { post.mediaIDs.remove(at: index) } label: { Image(systemName: "minus.circle") }.buttonStyle(.borderless)
+                    }
+                }.onMove { post.mediaIDs.move(fromOffsets: $0, toOffset: $1) }
+            }
+            Section {
+                StudioCountField(title: "Views", value: Binding(get: { post.views ?? 0 }, set: { post.views = $0 }))
+                StudioCountField(title: "Viewers", value: Binding(get: { post.insightViewers ?? 0 }, set: { post.insightViewers = $0 }))
+                StudioCountField(title: "Follows", value: Binding(get: { post.insightFollows ?? 0 }, set: { post.insightFollows = $0 }))
+                StudioCountField(title: "Likes", value: $post.likes)
+                StudioCountField(title: "Reposts", value: $post.reposts)
+                StudioCountField(title: "Shares", value: $post.shares)
+                StudioCountField(title: "Saves", value: $post.saves)
+                StudioCountField(title: "Comment Count", value: $post.comments)
+                NavigationLink("Comments") { StudioCommentsEditor(post: post.id) }
+            } header: { Text("Statistics") } footer: { Text("Comment Count is independent of the comments you write. Only entries in Comments are displayed in the list.") }
+            Section("People on This Post") {
+                NavigationLink { StudioEngagementAccounts(title: "Liked By", usernames: optionalList($post.likedBy)) } label: { LabeledContent("Liked By", value: String(post.likedBy?.count ?? 0)) }
+                NavigationLink { StudioEngagementAccounts(title: "Reposted By", usernames: optionalList($post.repostedBy)) } label: { LabeledContent("Reposted By", value: String(post.repostedBy?.count ?? 0)) }
+                Text("Selected accounts appear as profile bubbles over the media. These lists do not change the displayed statistics.").font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("Publication Date") {
+                DatePicker("Published On", selection: Binding(get: { post.publishedAt ?? Date().addingTimeInterval(-6 * 86400) }, set: { post.publishedAt = $0 }), displayedComponents: [.date, .hourAndMinute])
+                Picker("Display", selection: Binding(get: { post.dateStyle ?? "relative" }, set: { post.dateStyle = $0; if post.publishedAt == nil { post.publishedAt = Date().addingTimeInterval(-6 * 86400) } })) {
+                    Text("Time Ago").tag("relative"); Text("Full Date").tag("date"); Text("Custom Text").tag("custom")
+                }
+                if post.dateStyle == "custom" { TextField("For example: 1 week ago", text: optional($post.customDateLabel)) }
+                Text(PostDateLabel.text(date: post.publishedAt, style: post.dateStyle, custom: post.customDateLabel)).font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("Show In") {
+                ForEach(StudioPost.locations, id: \.self) { key in
+                    Toggle(key == "story" ? "Stories" : key == "highlight" ? "Highlights" : key.capitalized,
+                        isOn: Binding(get: { post.placements.contains(key) }, set: { if $0 { post.placements.insert(key) } else { post.placements.remove(key) } }))
+                }
+                if post.placements.contains("highlight") { TextField("Highlight Title", text: $post.highlightTitle) }
+                Picker("Aspect Ratio", selection: $post.aspectRatio) {
+                    if ![0.5625, 0.8, 1, 1.333].contains(post.aspectRatio) { Text("Custom Crop").tag(post.aspectRatio) }
+                    Text("Portrait · 9:16").tag(0.5625); Text("Portrait · 4:5").tag(0.8); Text("Square · 1:1").tag(1.0); Text("Landscape · 4:3").tag(1.333)
+                }
+            }
+            if let error { Text(error).foregroundStyle(.red) }
+        }.navigationTitle(editorTitle).navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Save") { save() } }
+                ToolbarItem(placement: .primaryAction) { if post.mediaIDs.count > 1 { EditButton() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    if studio.post(post.id) == nil { Button("Cancel") { dismiss() } }
+                }
+            }
+            .sheet(isPresented: $picker) { StudioMediaPicker { item in post.mediaIDs.append(item.id) } }
+            .fullScreenCover(item: $crop) { request in
+                StudioImageCropper(request: request) { item, ratio in
+                    guard let index = request.mediaIndex, post.mediaIDs.indices.contains(index) else { return }
+                    post.mediaIDs[index] = item.id; post.aspectRatio = ratio
+                }
+            }
+    }
+    private var editorTitle: String {
+        let prefix = studio.post(post.id) == nil ? "New " : "Edit "
+        return prefix + (post.placements.contains("story") ? "Story" : post.type == "reel" ? "Reel" : "Post")
+    }
+    private func optional(_ value: Binding<String?>) -> Binding<String> { Binding(get: { value.wrappedValue ?? "" }, set: { value.wrappedValue = $0 }) }
+    private func optionalList(_ value: Binding<[String]?>) -> Binding<[String]> { Binding(get: { value.wrappedValue ?? [] }, set: { value.wrappedValue = $0 }) }
+    private func save() {
+        post.username = AccountStore.normalized(post.username)
+        guard StudioValidation.handle(post.username), !post.mediaIDs.isEmpty, !post.placements.isEmpty,
+              [post.likes, post.comments, post.reposts, post.shares, post.saves, post.views ?? 0].allSatisfy({ $0 >= 0 }) else { error = "Choose a valid author, at least one media item and location, and nonnegative statistics."; return }
+        if accounts.profile(for: post.username) == nil { accounts.saveLocal(PublicProfile(username: post.username, name: post.username, source: "Local customization")) }
+        studio.save(post)
+        if post.placements.contains("story") { var prefs = studio.preferences(post.username); prefs.hasStory = true; prefs.storyCustomized = true; studio.setPreferences(prefs, for: post.username) }
+        dismiss()
+    }
+}
+struct StudioCountField: View {
+    let title: String
+    @Binding var value: Int
+    var body: some View { HStack { Text(title); Spacer(); TextField("0", value: $value, format: .number.grouping(.never)).keyboardType(.numberPad).multilineTextAlignment(.trailing).frame(width: 140) } }
+}
+enum StudioValidation {
+    static func handle(_ value: String) -> Bool { value.range(of: #"^[a-z0-9._]{1,30}$"#, options: .regularExpression) != nil }
+}
+struct StudioAuthorPicker: View {
+    @Binding var username: String
+    @EnvironmentObject private var accounts: AccountStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+    private var normalized: String { AccountStore.normalized(query) }
+    var body: some View {
+        List {
+            ForEach(accounts.savedProfiles.filter { query.isEmpty || ($0.username + " " + $0.name).localizedCaseInsensitiveContains(query) }) { value in
+                Button { username = value.username; dismiss() } label: {
+                    HStack { AccountAvatar(profile: value, size: 36); Text(value.username); Spacer(); if username == value.username { Image(systemName: "checkmark") } }
+                }
+            }
+            if StudioValidation.handle(normalized) {
+                Button("Use @\(normalized) Locally") {
+                    if accounts.profile(for: normalized) == nil { accounts.saveLocal(PublicProfile(username: normalized, name: normalized, source: "Local customization")) }
+                    username = normalized; dismiss()
+                }
+            }
+        }.searchable(text: $query, prompt: "Name or username").textInputAutocapitalization(.never).autocorrectionDisabled().navigationTitle("Select Author")
+    }
+}
+struct StudioAccountList: View {
+    @EnvironmentObject private var accounts: AccountStore
+    @State private var query = ""
+    var body: some View {
+        List {
+            Section("Saved Accounts") {
+                NavigationLink {
+                    StudioAccountEditor(profile: nil, isOwn: true, activateOnSave: true)
+                } label: {
+                    Label("Create New Account", systemImage: "person.crop.circle.badge.plus")
+                }
+                ForEach(accounts.savedProfiles.filter { query.isEmpty || ($0.username + " " + $0.name).localizedCaseInsensitiveContains(query) }) { profile in
+                    NavigationLink { StudioAccountEditor(profile: profile) } label: {
+                        HStack { AccountAvatar(profile: profile, size: 40); VStack(alignment: .leading) { Text(profile.username); Text(profile.name).font(.caption).foregroundStyle(.secondary) } }
+                    }.contextMenu { Button("Use as My Preview Account") { accounts.select(profile) } }
+                }
+            }
+        }
+        .searchable(text: $query, prompt: "Search saved accounts")
+        .textInputAutocapitalization(.never).autocorrectionDisabled()
+        .navigationTitle("Accounts").navigationBarTitleDisplayMode(.inline)
+    }
+}
+struct StudioAccountEditor: View {
+    var isOwn = false
+    private let profilePage: Bool
+    @State private var display: ProfileDisplayOptions
+    @EnvironmentObject private var accounts: AccountStore
+    @EnvironmentObject private var social: PreviewSocialStore
+    @ObservedObject private var studio = PreviewStudio.shared
+    @Environment(\.dismiss) private var dismiss
+    @State private var profile: PublicProfile
+    @State private var preferences: AccountPreferences
+    @State private var storyVisibilityEdited = false
+    @State private var editingOwner: String?
+    @State private var avatar = false
+    @State private var avatarCrop: StudioCropRequest?
+    @State private var error: String?
+    private let originalUsername: String?
+    private let activateOnSave: Bool
+    init(profile: PublicProfile?, isOwn: Bool = false, activateOnSave: Bool = false, profilePage: Bool = false) {
+        self.profilePage = profilePage
+        self.isOwn = isOwn
+        self.activateOnSave = activateOnSave
+        originalUsername = profile?.username
+        let value = profile ?? PublicProfile(username: "", name: "", source: "Local customization")
+        _profile = State(initialValue: value)
+        var prefs = PreviewStudio.shared.preferences(value.username)
+        if profile != nil && prefs.highlights.isEmpty && prefs.highlightsCustomized != true { prefs.highlights = PreviewStudio.shared.highlights(value.username) }
+        _preferences = State(initialValue: prefs)
+        _display = State(initialValue: prefs.display ?? ProfileDisplayOptions())
+    }
+    private var studioForm: some View {
+        Form {
+            Section("Profile") {
+                LabeledContent("Name") { TextField("Name", text: $profile.name).multilineTextAlignment(.trailing) }
+                LabeledContent("Username") { TextField("username", text: $profile.username).textInputAutocapitalization(.never).autocorrectionDisabled().multilineTextAlignment(.trailing) }
+                Button { avatar = true } label: { HStack { Text("Profile Picture"); Spacer(); AccountAvatar(profile: profile, size: 48) } }
+                if profile.localAvatar != nil {
+                    Button("Crop Current Picture", systemImage: "crop") { cropPicture() }
+                }
+                TextField("Bio", text: optional($profile.bio), axis: .vertical).lineLimit(2...6)
+                TextField("Pronouns", text: optional($profile.pronouns))
+                TextField("Category", text: optional($profile.category))
+                TextField("Website", text: optional($profile.website)).textInputAutocapitalization(.never).autocorrectionDisabled()
+                NavigationLink { StudioConnectionEditor(title: "Followers", count: optional($profile.followers), users: $preferences.followers) } label: { LabeledContent("Followers", value: profile.followers ?? "0") }
+                NavigationLink { StudioConnectionEditor(title: "Following", count: optional($profile.following), users: $preferences.following) } label: { LabeledContent("Following", value: profile.following ?? "0") }
+                TextField("Post Count", text: optional($profile.posts)).keyboardType(.numbersAndPunctuation)
+                Toggle("Verified", isOn: $profile.verified)
+            }
+            if let username = originalUsername {
+                Section("Content") {
+                    NavigationLink("Posts") { StudioPostList(username: username) }
+                    NavigationLink("Highlights") { StudioHighlightsList(username: username) }
+                    NavigationLink("Stories") { StudioPostList(location: "story", username: username) }
+                    NavigationLink("Profile Bubbles") { StudioBubblesEditor(username: username) }
+                }
+            } else { Section { Text("Save the account first to add posts, stories, and highlights.").font(.footnote).foregroundStyle(.secondary) } }
+            if !isOwn {
+                Section("Relationship") {
+                    Toggle("Follows Me", isOn: $preferences.followsMe)
+                    Toggle("I Follow This Account", isOn: $preferences.isFollowing)
+                    Toggle("Close Friend", isOn: $preferences.isCloseFriend)
+                    Toggle("Adds Me to Close Friends", isOn: $preferences.addedMeToCloseFriends)
+                }
+            }
+            Section {
+                Toggle("Has an Active Story", isOn: Binding(get: { preferences.hasStory }, set: { preferences.hasStory = $0; storyVisibilityEdited = true }))
+            } header: { Text("Story Visibility") } footer: { Text("Set Close Friends Only separately for each story in Stories.") }
+            if let error { Text(error).foregroundStyle(.red) }
+        }
+    }
+    var body: some View {
+        Group {
+            if profilePage, let username = originalUsername {
+                EditProfilePage(username: username, profile: $profile, preferences: $preferences, display: $display,
+                                choosePicture: { avatar = true }, cropPicture: { cropPicture() },
+                                storyEdited: { storyVisibilityEdited = true })
+            } else { studioForm }
+        }
+        .navigationTitle(profilePage ? "Edit profile" : (originalUsername.map { isOwn ? "My Account" : $0 } ?? "New Account"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar(.visible, for: .navigationBar)
+            .alert("Check your profile", isPresented: Binding(get: { error != nil && profilePage }, set: { if !$0 { error = nil } })) {
+                Button("OK", role: .cancel) { error = nil }
+            } message: { Text(error ?? "") }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Save") { save() } } }
+            .onAppear {
+                guard editingOwner == nil else { return }
+                editingOwner = accounts.current.username
+                let scoped = studio.preferences(originalUsername ?? profile.username, viewer: accounts.current.username)
+                preferences.isFollowing = scoped.isFollowing; preferences.followsMe = scoped.followsMe
+                preferences.isCloseFriend = scoped.isCloseFriend; preferences.addedMeToCloseFriends = scoped.addedMeToCloseFriends
+            }
+            .sheet(isPresented: $avatar) { StudioMediaPicker(onlyImages: true, cropMode: .avatar) { item in profile.localAvatar = "studio:" + item.id } }
+            .fullScreenCover(item: $avatarCrop) { request in
+                StudioImageCropper(request: request, mode: .avatar) { item, _ in profile.localAvatar = "studio:" + item.id }
+            }
+    }
+    private func cropPicture() {
+        guard let source = profile.localAvatar else { return }
+        let content: MediaContent = source.hasPrefix("studio:") ? studio.content(String(source.dropFirst(7))) : .imageAsset(source)
+        avatarCrop = StudioCropRequest(content: content, title: "Profile picture")
+    }
+    private func optional(_ value: Binding<String?>) -> Binding<String> { Binding(get: { value.wrappedValue ?? "" }, set: { value.wrappedValue = $0.isEmpty ? nil : $0 }) }
+    private func save() {
+        profile.username = AccountStore.normalized(profile.username)
+        let names = [profile.username] + preferences.followers + preferences.following
+        guard !profile.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, names.allSatisfy(StudioValidation.handle) else { error = "Enter a name and valid usernames."; return }
+        if profile.username != originalUsername && accounts.profile(for: profile.username) != nil { error = "This username is already saved. Edit the existing account instead."; return }
+        if let old = originalUsername, old != profile.username { studio.rename(old, to: profile.username); social.rename(old, to: profile.username) }
+        // Highlights save independently; do not overwrite edits made in their nested screen.
+        let latest = studio.preferences(profile.username)
+        if !storyVisibilityEdited { preferences.hasStory = latest.hasStory }
+        preferences.highlights = latest.highlights; preferences.highlightsCustomized = latest.highlightsCustomized
+        preferences.profileBubbles = originalUsername == nil ? [] : latest.profileBubbles
+        preferences.dashboard = latest.dashboard
+        if profilePage {
+            display.additionalLinks = display.additionalLinks?.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+            preferences.display = display
+        } else {
+            preferences.display = latest.display
+        }
+        preferences.storyCustomized = true
+        profile.source = "Local customization"; profile.updatedAt = Date()
+        accounts.saveLocal(profile, replacing: originalUsername, privateProfile: originalUsername == nil)
+        studio.setPreferences(preferences, for: profile.username, owner: isOwn ? nil : editingOwner)
+        if activateOnSave { accounts.select(profile) }
+        dismiss()
+    }
+}
+
+// The profile editor uses the same draft, photo cropper and save path as the
+// studio. Opening a child screen never commits a half-edited profile.
+private struct EditProfilePage: View {
+    let username: String
+    @Binding var profile: PublicProfile
+    @Binding var preferences: AccountPreferences
+    @Binding var display: ProfileDisplayOptions
+    let choosePicture: () -> Void
+    let cropPicture: () -> Void
+    let storyEdited: () -> Void
+    @EnvironmentObject private var accounts: AccountStore
+    @ObservedObject private var studio = PreviewStudio.shared
+    @State private var photoOptions = false
+    private var banners: [StudioProfileBubble] { studio.profileBubbles(username, includeDefaults: true) }
+    private var professional: Bool { display.showDashboard ?? (preferences.dashboard != nil || !accounts.isPrivateProfile(username)) }
+    private func flag(_ value: Binding<Bool?>, fallback: Bool) -> Binding<Bool> {
+        Binding(get: { value.wrappedValue ?? fallback }, set: { value.wrappedValue = $0 })
+    }
+    private func text(_ value: Binding<String?>) -> Binding<String> {
+        Binding(get: { value.wrappedValue ?? "" }, set: { value.wrappedValue = $0.isEmpty ? nil : $0 })
+    }
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                picture
+                Divider()
+                entry("Name", field: $profile.name)
+                entry("Username", field: $profile.username, literal: true)
+                entry("Pronouns", field: text($profile.pronouns))
+                entry("Bio", field: text($profile.bio), multiline: true)
+                link("Links", value: String((profile.website?.isEmpty == false ? 1 : 0) + (display.additionalLinks?.count ?? 0))) {
+                    ProfileLinksEditor(primary: text($profile.website), additional: $display.additionalLinks)
+                }
+                link("Channels", value: String(banners.filter { $0.kind == "channel" }.count)) { StudioBubblesEditor(username: username) }
+                link("Banners", value: String(banners.count), caption: "Add music, profiles and more.") { StudioBubblesEditor(username: username) }
+                link("Reorder grid") { ProfileGridEditor(username: username, display: $display) }
+                link("Gender", value: display.gender ?? "") {
+                    Form { TextField("Gender", text: text($display.gender)) }.navigationTitle("Gender")
+                }
+                Toggle(isOn: flag($display.aiCreator, fallback: false)) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("AI creator")
+                        Text("Display a label for an AI-generated persona.").font(.system(size: 12)).foregroundStyle(Palette.muted)
+                    }
+                }.tint(Palette.actionBlue).padding(.vertical, 11)
+                Divider()
+                Text("Profile information").fontWeight(.semibold).padding(.top, 18).padding(.bottom, 10)
+                link("Category", value: profile.category ?? "") {
+                    Form {
+                        TextField("Category", text: text($profile.category))
+                        Toggle("Display category", isOn: flag($display.showCategory, fallback: true))
+                    }.navigationTitle("Category")
+                }
+                link("Contact options", value: (display.showEmail ?? professional) ? "Email" : "") {
+                    Form {
+                        Toggle("Display email button", isOn: flag($display.showEmail, fallback: professional))
+                        TextField("Contact email", text: text($display.email)).keyboardType(.emailAddress)
+                            .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    }.navigationTitle("Contact options")
+                }
+                link("Profile display") { visibility }
+                link("Posts and stories") {
+                    List {
+                        NavigationLink("Posts") { StudioPostList(username: username) }
+                        NavigationLink("Stories") { StudioPostList(location: "story", username: username) }
+                        NavigationLink("Highlights") { StudioHighlightsList(username: username) }
+                        Toggle("Has an active story", isOn: Binding(get: { preferences.hasStory }, set: { preferences.hasStory = $0; storyEdited() }))
+                    }.navigationTitle("Posts and stories")
+                }
+            }.font(.system(size: 14)).padding(.horizontal, 16).padding(.bottom, 32)
+        }.scrollDismissesKeyboard(.interactively).background(Palette.background.ignoresSafeArea())
+            .confirmationDialog("Profile picture", isPresented: $photoOptions) {
+                Button("Choose a photo", action: choosePicture)
+                if profile.localAvatar != nil { Button("Crop current picture", action: cropPicture) }
+                Button("Cancel", role: .cancel) {}
+            }
+    }
+    private var picture: some View {
+        Button { photoOptions = true } label: {
+            VStack(spacing: 12) {
+                HStack(spacing: 16) {
+                    AccountAvatar(profile: profile, size: 80)
+                    Image(systemName: "face.smiling").font(.system(size: 25)).foregroundStyle(.white)
+                        .frame(width: 80, height: 80).overlay(Circle().strokeBorder(Palette.surface))
+                }
+                Text("Edit picture or avatar").fontWeight(.medium).foregroundStyle(Palette.linkBlue)
+            }.frame(maxWidth: .infinity).padding(.vertical, 18)
+        }.buttonStyle(.plain)
+    }
+    private var visibility: some View {
+        Form {
+            Toggle("Your dashboard", isOn: flag($display.showDashboard, fallback: professional))
+            Toggle("Show highlights", isOn: flag($display.showHighlights, fallback: studio.showsHighlights(username)))
+            Toggle("Display category", isOn: flag($display.showCategory, fallback: true))
+            Toggle("Verified", isOn: $profile.verified)
+            NavigationLink { StudioConnectionEditor(title: "Followers", count: text($profile.followers), users: $preferences.followers) }
+                label: { LabeledContent("Followers", value: profile.followers ?? "0") }
+            NavigationLink { StudioConnectionEditor(title: "Following", count: text($profile.following), users: $preferences.following) }
+                label: { LabeledContent("Following", value: profile.following ?? "0") }
+            LabeledContent("Post count") { TextField("0", text: text($profile.posts)).keyboardType(.numbersAndPunctuation).multilineTextAlignment(.trailing) }
+        }.navigationTitle("Profile display")
+    }
+    private func entry(_ name: String, field: Binding<String>, literal: Bool = false, multiline: Bool = false) -> some View {
+        VStack(spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(name).frame(width: 88, alignment: .leading)
+                TextField(name, text: field, axis: multiline ? .vertical : .horizontal)
+                    .lineLimit(1...(multiline ? 10 : 1)).textInputAutocapitalization(literal ? .never : .sentences)
+                    .autocorrectionDisabled(literal)
+            }.padding(.vertical, 14).frame(minHeight: 48)
+            Divider()
+        }
+    }
+    private func link<Destination: View>(_ title: String, value: String = "", caption: String? = nil,
+                                        @ViewBuilder destination: () -> Destination) -> some View {
+        NavigationLink(destination: destination()) {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                    if let caption { Text(caption).font(.system(size: 12)).foregroundStyle(Palette.muted) }
+                }
+                Spacer()
+                Text(value).foregroundStyle(Palette.muted).lineLimit(1)
+                Image(systemName: "chevron.right").font(.system(size: 13)).foregroundStyle(Palette.muted)
+            }.frame(minHeight: 48).contentShape(Rectangle())
+        }.buttonStyle(.plain)
+    }
+}
+
+private struct ProfileLinksEditor: View {
+    @Binding var primary: String
+    @Binding var additional: [String]?
+    private var extras: Binding<[String]> { Binding(get: { additional ?? [] }, set: { additional = $0 }) }
+    var body: some View {
+        Form {
+            Section("Website") { TextField("Link", text: $primary) }
+            Section("Other links") {
+                ForEach(Array(extras.wrappedValue.indices), id: \.self) { index in
+                    TextField("Link", text: Binding(get: {
+                        let values = extras.wrappedValue
+                        return values.indices.contains(index) ? values[index] : ""
+                    }, set: { if extras.wrappedValue.indices.contains(index) { extras.wrappedValue[index] = $0 } }))
+                }
+                    .onDelete { extras.wrappedValue.remove(atOffsets: $0) }
+                Button("Add link", systemImage: "plus") { extras.wrappedValue.append("") }
+            }
+        }.keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled().navigationTitle("Links")
+    }
+}
+
+private struct ProfileGridEditor: View {
+    let username: String
+    @Binding var display: ProfileDisplayOptions
+    @ObservedObject private var studio = PreviewStudio.shared
+    private var ordered: [StudioPost] {
+        PreviewStudio.arranged(studio.posts(at: "profile", username: username), display: display, reels: false)
+    }
+    var body: some View {
+        let items = ordered
+        let itemIDs = Set(items.map(\.id))
+        let pins = (display.pins ?? []).filter { itemIDs.contains($0) }
+        List {
+            Section {
+                ForEach(items) { post in
+                    HStack(spacing: 12) {
+                        if let id = post.mediaIDs.first {
+                            MediaThumbnail(content: studio.content(id)).frame(width: 44, height: 56).clipped()
+                        }
+                        Text(post.caption.isEmpty ? post.type.capitalized : post.caption).lineLimit(2)
+                        Spacer()
+                        let pinned = pins.contains(post.id)
+                        Button {
+                            var next = pins.filter { $0 != post.id }
+                            if !pinned { next.append(post.id) }
+                            display.pins = next
+                        } label: { Image(systemName: pinned ? "pin.fill" : "pin") }
+                        .buttonStyle(.borderless).disabled(!pinned && pins.count >= 3)
+                        .accessibilityLabel(pinned ? "Unpin post" : "Pin post")
+                    }
+                }.onMove { from, to in
+                    var ids = items.map(\.id)
+                    ids.move(fromOffsets: from, toOffset: to)
+                    display.gridOrder = ids
+                    display.pins = ids.filter { pins.contains($0) }
+                }
+            } footer: { Text("Drag to reorder. Up to three pinned posts stay at the top. Save from Edit profile.") }
+            Button("Reset order") { display.gridOrder = nil; display.pins = nil }
+        }.environment(\.editMode, .constant(.active)).navigationTitle("Reorder grid")
+    }
+}
+
+struct StudioConnectionEditor: View {
+    let title: String
+    @Binding var count: String
+    @Binding var users: [String]
+    @State private var query = ""
+    @State private var choosing = false
+    var body: some View {
+        List {
+            Section { TextField("Displayed Count", text: $count).keyboardType(.numbersAndPunctuation) } footer: { Text("The displayed count is independent of this editable list.") }
+            Section("Accounts") {
+                ForEach(users, id: \.self) { Text("@" + $0) }.onDelete { users.remove(atOffsets: $0) }
+                Button("Add Account") { choosing = true }
+            }
+        }.navigationTitle(title).toolbar { EditButton() }
+            .sheet(isPresented: $choosing, onDismiss: { let name = AccountStore.normalized(query); if !name.isEmpty && !users.contains(name) { users.append(name) }; query = "" }) {
+                NavigationStack { StudioAuthorPicker(username: $query) }
+            }
+    }
+}
+struct StudioHighlightsList: View {
+    let username: String
+    @ObservedObject private var studio = PreviewStudio.shared
+    @State private var values: [StudioHighlight] = []
+    @State private var loaded = false
+    var body: some View {
+        List {
+            ForEach($values) { $item in NavigationLink(item.title.isEmpty ? "Highlight" : item.title) { StudioHighlightEditor(highlight: $item) } }
+                .onDelete { values.remove(atOffsets: $0) }.onMove { values.move(fromOffsets: $0, toOffset: $1) }
+            Button("Add Highlight") { values.append(StudioHighlight(title: "New Highlight", mediaIDs: [])) }
+        }.navigationTitle("Highlights").toolbar { EditButton() }
+            .onAppear { if !loaded { values = studio.highlights(username); loaded = true } }
+            .onChange(of: values) { _, value in
+                guard loaded else { return }; var prefs = studio.preferences(username); prefs.highlights = value; prefs.highlightsCustomized = true
+                studio.setPreferences(prefs, for: username)
+                for post in studio.editablePosts(location: "highlight", username: username) { var post = post; post.placements.remove("highlight"); studio.save(post) }
+            }
+    }
+}
+struct StudioHighlightEditor: View {
+    @Binding var highlight: StudioHighlight
+    @ObservedObject private var studio = PreviewStudio.shared
+    @State private var picker = false
+    var body: some View {
+        Form {
+            TextField("Title", text: $highlight.title)
+            ForEach(Array(highlight.mediaIDs.enumerated()), id: \.offset) { index, id in
+                HStack { MediaThumbnail(content: studio.content(id)).frame(width: 50, height: 65).clipped(); Text(studio.media(id)?.title ?? id); Spacer(); Button(role: .destructive) { highlight.mediaIDs.remove(at: index) } label: { Image(systemName: "minus.circle") }.buttonStyle(.borderless) }
+            }.onMove { highlight.mediaIDs.move(fromOffsets: $0, toOffset: $1) }
+            Button("Add Media") { picker = true }
+        }.navigationTitle("Edit Highlight").toolbar { EditButton() }.sheet(isPresented: $picker) { StudioMediaPicker { highlight.mediaIDs.append($0.id) } }
+    }
+}
+struct StudioCommentsEditor: View {
+    let post: Int
+    @EnvironmentObject private var social: PreviewSocialStore
+    @EnvironmentObject private var accounts: AccountStore
+    @State private var selected: PreviewComment?
+    var body: some View {
+        List {
+            Button("Add Comment") { selected = PreviewComment(username: accounts.current.username, text: "", age: "now") }
+            ForEach(social.commentList(for: post)) { item in
+                Button { selected = item } label: { VStack(alignment: .leading) { Text("@" + item.username).font(.caption); Text(item.text) } }
+            }.onDelete { offsets in var list = social.commentList(for: post); list.remove(atOffsets: offsets); social.replaceComments(list, post: post) }
+        }.navigationTitle("Comments").toolbar { EditButton() }.onAppear { if social.comments[String(post)] == nil && PreviewStudio.shared.post(post) == nil { social.replaceComments([], post: post) } else { social.prepareComments(for: post) } }
+            .sheet(item: $selected) { comment in StudioCommentEditor(post: post, comment: comment) }
+    }
+}
+struct StudioCommentEditor: View {
+    let post: Int
+    @State var comment: PreviewComment
+    @EnvironmentObject private var social: PreviewSocialStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var error: String?
+    var body: some View {
+        NavigationStack {
+            Form {
+                NavigationLink { StudioAuthorPicker(username: $comment.username) } label: { LabeledContent("Author", value: "@" + comment.username) }
+                TextField("Comment", text: $comment.text, axis: .vertical).lineLimit(3...8)
+                StudioCountField(title: "Likes", value: $comment.likes)
+                Toggle("Pin Below Post", isOn: Binding(get: { comment.pinned ?? false }, set: { comment.pinned = $0 }))
+                TextField("Time Label", text: $comment.age)
+                if let error { Text(error).foregroundStyle(.red) }
+            }.navigationTitle("Edit Comment").toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Save") {
+                    guard StudioValidation.handle(comment.username), !comment.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, comment.likes >= 0 else { error = "Enter a valid author, comment, and nonnegative likes."; return }
+                    var values = social.commentList(for: post)
+                    if let index = values.firstIndex(where: { $0.id == comment.id }) { values[index] = comment } else { values.append(comment) }
+                    social.replaceComments(values, post: post); dismiss()
+                } }
+            }
+        }
+    }
+}
+struct StudioActivityList: View {
+    @ObservedObject private var studio = PreviewStudio.shared
+    @EnvironmentObject private var accounts: AccountStore
+    @State private var selected: StudioActivity?
+    var body: some View {
+        let owner = accounts.current.username
+        let items = studio.activities(for: owner)
+        List {
+            Button("Add Activity", systemImage: "plus") { selected = StudioActivity(username: owner, recipient: owner) }
+            ForEach(items) { item in
+                Button { selected = item } label: { VStack(alignment: .leading) { Text("@" + item.username).fontWeight(.semibold); Text(item.text).font(.caption).foregroundStyle(.secondary) } }
+            }.onDelete { offsets in studio.deleteActivity(Set(offsets.map { items[$0].id }), for: owner) }
+        }.navigationTitle("Activity").toolbar { EditButton() }
+            .sheet(item: $selected) { StudioActivityEditor(item: $0, owner: owner) }
+    }
+}
+struct StudioActivityEditor: View {
+    @State var item: StudioActivity
+    let owner: String
+    @ObservedObject private var studio = PreviewStudio.shared
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        NavigationStack {
+            Form {
+                Picker("Type", selection: $item.type) { Text("Like from Account").tag("like"); Text("New Follower").tag("follow"); Text("Post Shared by Account").tag("sharedPost"); Text("Comment from Account").tag("comment") }
+                NavigationLink { StudioAuthorPicker(username: $item.username) } label: { LabeledContent("Account", value: "@" + item.username) }
+                Picker("Related Post", selection: Binding(get: { item.postID ?? 0 }, set: { item.postID = $0 == 0 ? nil : $0 })) {
+                    Text("None").tag(0); ForEach(studio.state.posts) { Text("@" + $0.username + " · " + String($0.caption.prefix(25))).tag($0.id) }
+                }
+                if item.type == "comment" { TextField("Comment", text: $item.detail, axis: .vertical) }
+                DatePicker("Date", selection: $item.date)
+            }.navigationTitle("Edit Activity").toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Save") { studio.saveActivity(item, for: owner); dismiss() }.disabled(!StudioValidation.handle(item.username)) }
+            }
+        }
+    }
+}
+struct StudioMediaLibrary: View {
+    @ObservedObject private var studio = PreviewStudio.shared
+    @State private var adding = false
+    @State private var selected: StudioMedia?
+    var body: some View {
+        List {
+            Button("Import Media", systemImage: "plus") { adding = true }
+            ForEach(studio.allMedia) { item in
+                Button { selected = item } label: {
+                    HStack { MediaThumbnail(content: studio.content(item.id)).frame(width: 50, height: 65).clipped(); VStack(alignment: .leading) { Text(item.title); Text((studio.state.hiddenMediaIDs ?? []).contains(item.id) ? "Removed · tap to restore" : item.imported ? "Imported" : "Bundled sample").font(.caption).foregroundStyle(.secondary) } }
+                }
+            }
+        }.navigationTitle("Media Library")
+            .sheet(isPresented: $adding) { StudioMediaPicker { _ in } }
+            .sheet(item: $selected) { StudioMediaEditor(item: $0) }
+    }
+}
+struct StudioMediaEditor: View {
+    let item: StudioMedia
+    @ObservedObject private var studio = PreviewStudio.shared
+    @Environment(\.dismiss) private var dismiss
+    @State private var title = ""
+    @State private var confirm = false
+    var body: some View {
+        NavigationStack {
+            Form {
+                MediaThumbnail(content: studio.content(item.id)).aspectRatio(1, contentMode: .fit)
+                TextField("Title", text: $title)
+                if (studio.state.hiddenMediaIDs ?? []).contains(item.id) { Button("Restore to Library") { studio.restoreLibraryItem(item.id); dismiss() } }
+                else { Button("Remove from Library and Posts", role: .destructive) { confirm = true } }
+            }.navigationTitle("Edit Media").onAppear { title = item.title }.toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Save") { studio.renameMedia(item.id, title: title); dismiss() } }
+            }.confirmationDialog("Remove this media?", isPresented: $confirm, titleVisibility: .visible) {
+                Button("Remove", role: .destructive) { studio.hideMedia(item.id); dismiss() }
+            } message: { Text("Removes the item from the picker, posts, stories, and highlights. Existing chat attachments remain viewable. Bundled files stay in the app and can be restored here.") }
+        }
+    }
+}
+struct ConnectionsImportScreen: View {
+    @EnvironmentObject private var accounts: AccountStore
+    @ObservedObject private var studio = PreviewStudio.shared
+    @State private var importingConnections = false
+    @State private var connectionListType = "following"
+    @State private var connectionImportMessage: String?
+    var body: some View {
+        Form {
+            Section("Follower and Following Lists") {
+                Picker("Import List", selection: $connectionListType) {
+                    Text("Following").tag("following")
+                    Text("Followers").tag("followers")
+                }
+                Button("Choose JSON Files") { importingConnections = true }
+                Text("Select a local following.json or followers_1.json file. Up to 50 usernames are added to your selected preview account (@" + accounts.current.username + ") without deleting existing connections. Profile counts and existing edits are kept.").font(.footnote).foregroundStyle(.secondary)
+                if let connectionImportMessage { Text(connectionImportMessage).font(.footnote) }
+            }
+        }.navigationTitle("Import Connections").navigationBarTitleDisplayMode(.inline)
+            .fileImporter(isPresented: $importingConnections, allowedContentTypes: [.json], allowsMultipleSelection: true) { result in
+                do {
+                    var handles: [String] = []
+                    for url in try result.get() {
+                        let access = url.startAccessingSecurityScopedResource()
+                        defer { if access { url.stopAccessingSecurityScopedResource() } }
+                        let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+                        guard size <= 32_000_000 else { throw ConnectionsImportError.invalid("Connections JSON must be smaller than 32 MB per file.") }
+                        let expectedFollowing = connectionListType == "following"
+                        if (url.lastPathComponent.lowercased().contains("followers") && expectedFollowing) || (url.lastPathComponent.lowercased().contains("following") && !expectedFollowing) {
+                            throw ConnectionsImportError.invalid("Choose the matching Followers or Following list before importing.")
+                        }
+                        let incoming = try ConnectionsFileImport.handles(Data(contentsOf: url))
+                        handles = Array((handles + incoming).reduce(into: [String]()) { result, name in if !result.contains(name) { result.append(name) } }.prefix(50))
+                    }
+                    studio.mergeConnections(handles, following: connectionListType == "following", owner: accounts.current.username, accounts: accounts)
+                    connectionImportMessage = "Imported \(Set(handles).count) usernames. Existing accounts, connections and counts were kept."
+                } catch { connectionImportMessage = error.localizedDescription }
+            }
+    }
+}
+struct StudioMediaPicker: View {
+    var onlyImages = false
+    var cropMode: StudioCropMode?
+    var sendingAsReel: Binding<Bool>?
+    let selected: (StudioMedia) -> Void
+    @ObservedObject private var studio = PreviewStudio.shared
+    @Environment(\.dismiss) private var dismiss
+    @State private var photo: PhotosPickerItem?
+    @State private var importing = false
+    @State private var busy = false
+    @State private var error: String?
+    @State private var crop: StudioCropRequest?
+    @State private var croppedSelection: StudioMedia?
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 16) {
+                    if let sendingAsReel { Toggle("Send as Reel", isOn: sendingAsReel) }
+                    PhotosPicker(selection: $photo, matching: onlyImages ? .images : .any(of: [.images, .videos])) { Label("Import from Photos", systemImage: "photo.on.rectangle") }
+                    Button("Import from Files") { importing = true }
+                    if busy { ProgressView("Saving media…") }
+                    if let error { Text(error).font(.caption).foregroundStyle(.red) }
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 3), spacing: 6) {
+                        ForEach(studio.library.filter { !onlyImages || $0.kind == "image" }) { item in
+                            Button { choose(item) } label: {
+                                MediaThumbnail(content: studio.content(item.id)).aspectRatio(0.8, contentMode: .fit)
+                                    .overlay(alignment: .bottomLeading) { if item.kind == "video" { Image(systemName: "play.fill").padding(7) } }
+                            }.buttonStyle(.plain).accessibilityLabel(item.title)
+                        }
+                    }
+                }.padding(16)
+            }.navigationTitle("Media").navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
+                .disabled(busy)
+        }.preferredColorScheme(.dark)
+            .onChange(of: photo) { _, item in
+                guard let item else { return }; busy = true
+                Task {
+                    do { guard let data = try await item.loadTransferable(type: Data.self), let type = item.supportedContentTypes.first else { throw StudioError.invalid("Unable to read this file.") }; let imported = try await studio.importMedia(data: data, type: type, title: "Imported media"); if cropMode != nil { choose(imported) } }
+                    catch { self.error = error.localizedDescription }; busy = false; photo = nil
+                }
+            }
+            .fileImporter(isPresented: $importing, allowedContentTypes: onlyImages ? [.image] : [.image, .movie]) { result in
+                Task {
+                    busy = true; defer { busy = false }
+                    do {
+                        let url = try result.get(); let access = url.startAccessingSecurityScopedResource(); defer { if access { url.stopAccessingSecurityScopedResource() } }
+                        if let size = try url.resourceValues(forKeys: [URLResourceKey.fileSizeKey]).fileSize, size > PreviewStudio.maxFileBytes { throw StudioError.invalid("Choose a file smaller than 40 MB.") }
+                        let type = UTType(filenameExtension: url.pathExtension) ?? .data
+                        let imported = try await studio.importMedia(data: Data(contentsOf: url), type: type, title: url.lastPathComponent); if cropMode != nil { choose(imported) }
+                    } catch { self.error = error.localizedDescription }
+                }
+            }
+            .fullScreenCover(item: $crop, onDismiss: {
+                if let item = croppedSelection { croppedSelection = nil; selected(item); dismiss() }
+            }) { request in
+                StudioImageCropper(request: request, mode: cropMode ?? .post) { item, _ in croppedSelection = item }
+            }
+    }
+    private func choose(_ item: StudioMedia) {
+        if cropMode != nil && item.kind == "image" {
+            crop = StudioCropRequest(content: studio.content(item.id), title: item.title)
+        } else { selected(item); dismiss() }
+    }
+}
+
+struct StudioEngagementAccounts: View {
+    let title: String
+    @Binding var usernames: [String]
+    @EnvironmentObject private var accounts: AccountStore
+    @State private var query = ""
+    private var normalized: String { AccountStore.normalized(query) }
+    var body: some View {
+        List {
+            Section("Selected Accounts") {
+                ForEach(usernames, id: \.self) { username in
+                    HStack(spacing: 10) { AccountAvatar(profile: accounts.profile(for: username), size: 34); Text("@" + username) }
+                }.onDelete { usernames.remove(atOffsets: $0) }.onMove { usernames.move(fromOffsets: $0, toOffset: $1) }
+            }
+            Section("Add an Account") {
+                ForEach(accounts.savedProfiles.filter { !usernames.contains($0.username) && (query.isEmpty || ($0.username + " " + $0.name).localizedCaseInsensitiveContains(query)) }) { profile in
+                    Button { usernames.append(profile.username) } label: {
+                        HStack(spacing: 10) { AccountAvatar(profile: profile, size: 34); Text(profile.username); Spacer(); Image(systemName: "plus.circle") }
+                    }
+                }
+                if StudioValidation.handle(normalized), !usernames.contains(normalized), accounts.profile(for: normalized) == nil {
+                    Button("Add @" + normalized + " Locally") {
+                        accounts.saveLocal(PublicProfile(username: normalized, name: normalized, source: "Local customization"))
+                        usernames.append(normalized); query = ""
+                    }
+                }
+            }
+        }.navigationTitle(title).searchable(text: $query, prompt: "Search saved accounts or enter username")
+            .textInputAutocapitalization(.never).autocorrectionDisabled().scrollDismissesKeyboard(.interactively)
+            .toolbar { EditButton() }
+    }
+}
+
+struct StudioBubblesEditor: View {
+    let username: String
+    @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var accounts: AccountStore
+    @ObservedObject private var studio = PreviewStudio.shared
+    @State private var values: [StudioProfileBubble] = []
+    @State private var loaded = false
+    var body: some View {
+        List {
+            Section {
+                ForEach($values) { $bubble in
+                    NavigationLink { StudioBubbleFields(bubble: $bubble) } label: {
+                        Label {
+                            Text(bubble.title.isEmpty ? "Untitled Bubble" : bubble.title)
+                        } icon: { InstagramIcon(symbol: bubble.symbol, size: 19) }
+                    }
+                }.onDelete { values.remove(atOffsets: $0) }.onMove { values.move(fromOffsets: $0, toOffset: $1) }
+                Button("Add Bubble", systemImage: "plus") { values.append(StudioProfileBubble(title: "New Bubble")) }
+            } footer: { Text("Labels and order are saved as you edit. Music and channel bubbles are profile labels; username and web links can open their destinations.") }
+        }.navigationTitle("Profile Bubbles").toolbar {
+            ToolbarItem(placement: .primaryAction) { EditButton() }
+            ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+        }
+            .onAppear { if !loaded { values = studio.profileBubbles(username, includeDefaults: username == accounts.current.username); loaded = true } }
+            .onChange(of: values) { _, value in
+                guard loaded else { return }
+                var preferences = studio.preferences(username); preferences.profileBubbles = value; studio.setPreferences(preferences, for: username)
+            }
+    }
+}
+private struct StudioBubbleFields: View {
+    @Binding var bubble: StudioProfileBubble
+    var body: some View {
+        Form {
+            TextField("Label", text: $bubble.title)
+            Picker("Type", selection: $bubble.kind) {
+                Text("Username").tag("username"); Text("Music").tag("music")
+                Text("Channel").tag("channel"); Text("Link").tag("link")
+            }
+            if bubble.kind == "username" || bubble.kind == "link" {
+                TextField(bubble.kind == "username" ? "Target Username" : "https://example.com", text: $bubble.target)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+            }
+        }.navigationTitle("Edit Bubble").navigationBarTitleDisplayMode(.inline)
+    }
+}

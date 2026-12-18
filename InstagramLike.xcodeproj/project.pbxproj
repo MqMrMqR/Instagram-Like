@@ -1,0 +1,426 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		B20000000000000000000004 /* InboxNote.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000004; };
+		B20000000000000000000005 /* NoteBubble.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000005; };
+		B20000000000000000000006 /* InboxNoteEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000006; };
+		B20000000000000000000007 /* NotesMapScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000007; };
+		B20000000000000000000009 /* OfflineMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000009; };
+		B20000000000000000000008 /* OfflineAtlas.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000008; };
+		B20000000000000000000003 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000003; };
+		AF0000000000000000000004 /* Components/ExpandableCaption.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE0000000000000000000004; };
+		AF0000000000000000000003 /* Screens/DashboardEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE0000000000000000000003; };
+		AF0000000000000000000002 /* Screens/DashboardScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE0000000000000000000002; };
+		AF0000000000000000000001 /* Models/DashboardSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE0000000000000000000001; };
+		AD0000000000000000000013 = {isa = PBXBuildFile; fileRef = AD0000000000000000000012; };
+		AD0000000000000000000011 = {isa = PBXBuildFile; fileRef = AD0000000000000000000010; };
+		AC0000000000000000000005 = {isa = PBXBuildFile; fileRef = AB0000000000000000000005; };
+		AC0000000000000000000004 = {isa = PBXBuildFile; fileRef = AB0000000000000000000004; };
+		AC0000000000000000000003 = {isa = PBXBuildFile; fileRef = AB0000000000000000000003; };
+		AC0000000000000000000002 = {isa = PBXBuildFile; fileRef = AB0000000000000000000002; };
+		AC0000000000000000000001 = {isa = PBXBuildFile; fileRef = AB0000000000000000000001; };
+		AC0000000000000000000000 = {isa = PBXBuildFile; fileRef = AB0000000000000000000000; };
+		A90000000000000000000013 = {isa = PBXBuildFile; fileRef = A90000000000000000000003; };
+		A90000000000000000000012 = {isa = PBXBuildFile; fileRef = A90000000000000000000002; };
+		A90000000000000000000011 = {isa = PBXBuildFile; fileRef = A90000000000000000000001; };
+		A90000000000000000000010 = {isa = PBXBuildFile; fileRef = A90000000000000000000000; };
+		A80000000000000000000011 = {isa = PBXBuildFile; fileRef = A80000000000000000000001; };
+		A80000000000000000000010 = {isa = PBXBuildFile; fileRef = A80000000000000000000000; };
+		A10000000000000000000002 = {isa = PBXBuildFile; fileRef = A10000000000000000000001; };
+		F00000000000000000000002 = {isa = PBXBuildFile; fileRef = E00000000000000000000002; };
+		F00000000000000000000001 = {isa = PBXBuildFile; fileRef = E00000000000000000000001; };
+		F00000000000000000000000 = {isa = PBXBuildFile; fileRef = E00000000000000000000000; };
+		D00000000000000000000002 = {isa = PBXBuildFile; fileRef = D00000000000000000000001; };
+		C00000000000000000000006 = {isa = PBXBuildFile; fileRef = B00000000000000000000006; };
+		C00000000000000000000005 = {isa = PBXBuildFile; fileRef = B00000000000000000000005; };
+		C00000000000000000000004 = {isa = PBXBuildFile; fileRef = B00000000000000000000004; };
+		C00000000000000000000003 = {isa = PBXBuildFile; fileRef = B00000000000000000000003; };
+		C00000000000000000000002 = {isa = PBXBuildFile; fileRef = B00000000000000000000002; };
+		C00000000000000000000001 = {isa = PBXBuildFile; fileRef = B00000000000000000000001; };
+		C00000000000000000000000 = {isa = PBXBuildFile; fileRef = B00000000000000000000000; };
+		A00000000000000000000001 = {isa = PBXBuildFile; fileRef = A00000000000000000000002; };
+		0000000000000000000000C8 /* App/InstagramLikeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000064 /* App/InstagramLikeApp.swift */; };
+		0000000000000000000000C9 /* Models/DemoContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000065 /* Models/DemoContent.swift */; };
+		0000000000000000000000CA /* Components/DesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000066 /* Components/DesignSystem.swift */; };
+		0000000000000000000000CB /* App/RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000067 /* App/RootView.swift */; };
+		0000000000000000000000CC /* Components/StoryRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000068 /* Components/StoryRow.swift */; };
+		0000000000000000000000CD /* Components/PostCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000069 /* Components/PostCard.swift */; };
+		0000000000000000000000CE /* Screens/HomeScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000006A /* Screens/HomeScreen.swift */; };
+		0000000000000000000000CF /* Screens/ExploreScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000006B /* Screens/ExploreScreen.swift */; };
+		0000000000000000000000D0 /* Screens/ReelsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000006C /* Screens/ReelsScreen.swift */; };
+		0000000000000000000000D1 /* Screens/ProfileScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000006D /* Screens/ProfileScreen.swift */; };
+		00000000000000000000012D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000012C /* Assets.xcassets */; };
+		B20000000000000000000001 /* Models/ImageCropGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000001 /* Models/ImageCropGeometry.swift */; };
+		B20000000000000000000002 /* Components/ImageCropper.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000002 /* Components/ImageCropper.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		B10000000000000000000004 /* InboxNote.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models/InboxNote.swift; sourceTree = "<group>"; };
+		B10000000000000000000005 /* NoteBubble.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components/NoteBubble.swift; sourceTree = "<group>"; };
+		B10000000000000000000006 /* InboxNoteEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Screens/InboxNoteEditor.swift; sourceTree = "<group>"; };
+		B10000000000000000000007 /* NotesMapScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Screens/NotesMapScreen.swift; sourceTree = "<group>"; };
+		B10000000000000000000009 /* OfflineMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components/OfflineMap.swift; sourceTree = "<group>"; };
+		B10000000000000000000008 /* OfflineAtlas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models/OfflineAtlas.swift; sourceTree = "<group>"; };
+		B10000000000000000000003 /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = App/LaunchScreen.storyboard; sourceTree = "<group>"; };
+		AE0000000000000000000004 /* Components/ExpandableCaption.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components/ExpandableCaption.swift; sourceTree = "<group>"; };
+		AE0000000000000000000003 /* Screens/DashboardEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Screens/DashboardEditor.swift; sourceTree = "<group>"; };
+		AE0000000000000000000002 /* Screens/DashboardScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Screens/DashboardScreen.swift; sourceTree = "<group>"; };
+		AE0000000000000000000001 /* Models/DashboardSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models/DashboardSettings.swift; sourceTree = "<group>"; };
+		AD0000000000000000000012 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models/StreamingSave.swift; sourceTree = "<group>"; };
+		AD0000000000000000000010 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models/ConnectionsImport.swift; sourceTree = "<group>"; };
+		AB0000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Screens/ChatMediaViewer.swift; sourceTree = "<group>"; };
+		AB0000000000000000000004 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components/RouteScreen.swift; sourceTree = "<group>"; };
+		AB0000000000000000000003 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Screens/StudioSearch.swift; sourceTree = "<group>"; };
+		AB0000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components/EdgePanel.swift; sourceTree = "<group>"; };
+		AB0000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Screens/StudioSettings.swift; sourceTree = "<group>"; };
+		AB0000000000000000000000 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models/PreviewStudio.swift; sourceTree = "<group>"; };
+		A90000000000000000000003 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components/TabSwipeSupport.swift; sourceTree = "<group>"; };
+		A90000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = folder; path = Media; sourceTree = "<group>"; };
+		A90000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components/MediaView.swift; sourceTree = "<group>"; };
+		A90000000000000000000000 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models/SampleMedia.swift; sourceTree = "<group>"; };
+		A80000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components/DoubleTapLike.swift; sourceTree = "<group>"; };
+		A80000000000000000000000 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Screens/ActivityScreen.swift; sourceTree = "<group>"; };
+		A10000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components/InteractionSupport.swift; sourceTree = "<group>"; };
+		E00000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components/NativeSwipeBack.swift; sourceTree = "<group>"; };
+		E00000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components/FullWidthComments.swift; sourceTree = "<group>"; };
+		E00000000000000000000000 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models/AccountStore.swift; sourceTree = "<group>"; };
+		D00000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Screens/StoryViewerScreen.swift; sourceTree = "<group>"; };
+		B00000000000000000000006 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components/PostOptionsSheet.swift; sourceTree = "<group>"; };
+		B00000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Screens/PublicProfileScreen.swift; sourceTree = "<group>"; };
+		B00000000000000000000004 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Screens/ConnectionsScreen.swift; sourceTree = "<group>"; };
+		B00000000000000000000003 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components/CommentsSheet.swift; sourceTree = "<group>"; };
+		B00000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Screens/ChatScreen.swift; sourceTree = "<group>"; };
+		B00000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components/InstagramIcon.swift; sourceTree = "<group>"; };
+		B00000000000000000000000 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models/PreviewSocialStore.swift; sourceTree = "<group>"; };
+		A00000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Screens/MessagesScreen.swift; sourceTree = "<group>"; };
+		000000000000000000000006 /* InstagramLike.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = InstagramLike.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		000000000000000000000064 /* App/InstagramLikeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/InstagramLikeApp.swift; sourceTree = "<group>"; };
+		000000000000000000000065 /* Models/DemoContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models/DemoContent.swift; sourceTree = "<group>"; };
+		000000000000000000000066 /* Components/DesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components/DesignSystem.swift; sourceTree = "<group>"; };
+		000000000000000000000067 /* App/RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/RootView.swift; sourceTree = "<group>"; };
+		000000000000000000000068 /* Components/StoryRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components/StoryRow.swift; sourceTree = "<group>"; };
+		000000000000000000000069 /* Components/PostCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components/PostCard.swift; sourceTree = "<group>"; };
+		00000000000000000000006A /* Screens/HomeScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Screens/HomeScreen.swift; sourceTree = "<group>"; };
+		00000000000000000000006B /* Screens/ExploreScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Screens/ExploreScreen.swift; sourceTree = "<group>"; };
+		00000000000000000000006C /* Screens/ReelsScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Screens/ReelsScreen.swift; sourceTree = "<group>"; };
+		00000000000000000000006D /* Screens/ProfileScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Screens/ProfileScreen.swift; sourceTree = "<group>"; };
+		00000000000000000000012C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		B10000000000000000000001 /* Models/ImageCropGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models/ImageCropGeometry.swift; sourceTree = "<group>"; };
+		B10000000000000000000002 /* Components/ImageCropper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components/ImageCropper.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		000000000000000000000008 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		000000000000000000000002 = {
+			isa = PBXGroup;
+			children = (
+				000000000000000000000003 /* InstagramLike */,
+				000000000000000000000004 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		000000000000000000000003 /* InstagramLike */ = {
+			isa = PBXGroup;
+			children = (
+				B10000000000000000000003 /* LaunchScreen.storyboard */,
+				B10000000000000000000004 /* InboxNote.swift */,
+				B10000000000000000000005 /* NoteBubble.swift */,
+				B10000000000000000000006 /* InboxNoteEditor.swift */,
+				B10000000000000000000007 /* NotesMapScreen.swift */,
+				B10000000000000000000009 /* OfflineMap.swift */,
+				B10000000000000000000008 /* OfflineAtlas.swift */,
+				B10000000000000000000002 /* Components/ImageCropper.swift */,
+				B10000000000000000000001 /* Models/ImageCropGeometry.swift */,
+				AE0000000000000000000004,
+				AE0000000000000000000003,
+				AE0000000000000000000002,
+				AE0000000000000000000001,
+				AD0000000000000000000012,
+				AD0000000000000000000010,
+				AB0000000000000000000005,
+				AB0000000000000000000004,
+				AB0000000000000000000003,
+				AB0000000000000000000002,
+				AB0000000000000000000001,
+				AB0000000000000000000000,
+				A90000000000000000000003,
+				A90000000000000000000002,
+				A90000000000000000000001,
+				A90000000000000000000000,
+				A80000000000000000000001,
+				A80000000000000000000000,
+				000000000000000000000064 /* App/InstagramLikeApp.swift */,
+				000000000000000000000065 /* Models/DemoContent.swift */,
+				000000000000000000000066 /* Components/DesignSystem.swift */,
+				000000000000000000000067 /* App/RootView.swift */,
+				000000000000000000000068 /* Components/StoryRow.swift */,
+				000000000000000000000069 /* Components/PostCard.swift */,
+				00000000000000000000006A /* Screens/HomeScreen.swift */,
+				00000000000000000000006B /* Screens/ExploreScreen.swift */,
+				00000000000000000000006C /* Screens/ReelsScreen.swift */,
+				00000000000000000000006D /* Screens/ProfileScreen.swift */,
+				A00000000000000000000002,
+				B00000000000000000000000,
+				B00000000000000000000001,
+				B00000000000000000000002,
+				B00000000000000000000003,
+				B00000000000000000000004,
+				B00000000000000000000005,
+				B00000000000000000000006,
+				D00000000000000000000001,
+				E00000000000000000000000,
+				E00000000000000000000001,
+				E00000000000000000000002,
+				A10000000000000000000001,
+				00000000000000000000012C /* Assets.xcassets */,
+			);
+			path = InstagramLike;
+			sourceTree = "<group>";
+		};
+		000000000000000000000004 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				000000000000000000000006 /* InstagramLike.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		000000000000000000000005 /* InstagramLike */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 00000000000000000000000B /* Build configuration list for PBXNativeTarget "InstagramLike" */;
+			buildPhases = (
+				000000000000000000000007 /* Sources */,
+				000000000000000000000008 /* Frameworks */,
+				000000000000000000000009 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = InstagramLike;
+			productName = InstagramLike;
+			productReference = 000000000000000000000006 /* InstagramLike.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		000000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 2600;
+			};
+			buildConfigurationList = 00000000000000000000000A /* Build configuration list for PBXProject "InstagramLike" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 000000000000000000000002;
+			productRefGroup = 000000000000000000000004 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				000000000000000000000005 /* InstagramLike */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		000000000000000000000009 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A90000000000000000000012,
+				00000000000000000000012D /* Assets.xcassets in Resources */,
+				B20000000000000000000003 /* LaunchScreen.storyboard in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		000000000000000000000007 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B20000000000000000000002 /* Components/ImageCropper.swift in Sources */,
+				B20000000000000000000004 /* InboxNote.swift in Sources */,
+				B20000000000000000000005 /* NoteBubble.swift in Sources */,
+				B20000000000000000000006 /* InboxNoteEditor.swift in Sources */,
+				B20000000000000000000007 /* NotesMapScreen.swift in Sources */,
+				B20000000000000000000009 /* OfflineMap.swift in Sources */,
+				B20000000000000000000008 /* OfflineAtlas.swift in Sources */,
+				B20000000000000000000001 /* Models/ImageCropGeometry.swift in Sources */,
+				AF0000000000000000000004,
+				AF0000000000000000000003,
+				AF0000000000000000000002,
+				AF0000000000000000000001,
+				AD0000000000000000000013,
+				AD0000000000000000000011,
+				AC0000000000000000000005,
+				AC0000000000000000000004,
+				AC0000000000000000000003,
+				AC0000000000000000000002,
+				AC0000000000000000000001,
+				AC0000000000000000000000,
+				A90000000000000000000013,
+				A90000000000000000000011,
+				A90000000000000000000010,
+				A80000000000000000000011,
+				A80000000000000000000010,
+				0000000000000000000000C8 /* App/InstagramLikeApp.swift in Sources */,
+				0000000000000000000000C9 /* Models/DemoContent.swift in Sources */,
+				0000000000000000000000CA /* Components/DesignSystem.swift in Sources */,
+				0000000000000000000000CB /* App/RootView.swift in Sources */,
+				0000000000000000000000CC /* Components/StoryRow.swift in Sources */,
+				0000000000000000000000CD /* Components/PostCard.swift in Sources */,
+				0000000000000000000000CE /* Screens/HomeScreen.swift in Sources */,
+				0000000000000000000000CF /* Screens/ExploreScreen.swift in Sources */,
+				0000000000000000000000D0 /* Screens/ReelsScreen.swift in Sources */,
+				C00000000000000000000000,
+				C00000000000000000000001,
+				C00000000000000000000002,
+				C00000000000000000000003,
+				C00000000000000000000004,
+				C00000000000000000000005,
+				C00000000000000000000006,
+				D00000000000000000000002,
+				F00000000000000000000000,
+				F00000000000000000000001,
+				F00000000000000000000002,
+				A10000000000000000000002,
+				0000000000000000000000D1 /* Screens/ProfileScreen.swift in Sources */,
+				A00000000000000000000001,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		00000000000000000000000C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		00000000000000000000000D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		00000000000000000000000E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 6;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = InstagramLike/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Instagram;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.social-networking";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UIInterfaceOrientation = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_UIUserInterfaceStyle = Dark;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.InstagramLike;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		00000000000000000000000F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 6;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = InstagramLike/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Instagram;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.social-networking";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UIInterfaceOrientation = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_UIUserInterfaceStyle = Dark;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.InstagramLike;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		00000000000000000000000A /* Build configuration list for PBXProject "InstagramLike" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				00000000000000000000000C /* Debug */,
+				00000000000000000000000D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		00000000000000000000000B /* Build configuration list for PBXNativeTarget "InstagramLike" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				00000000000000000000000E /* Debug */,
+				00000000000000000000000F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 000000000000000000000001 /* Project object */;
+}

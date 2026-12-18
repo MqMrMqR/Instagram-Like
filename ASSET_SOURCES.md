@@ -1,0 +1,24 @@
+# Asset sources
+
+This is an independent UI study. The inclusion of media or artwork does not grant permission to redistribute it. Review the relevant rights before publishing or reusing the assets.
+
+## Demo media
+
+The project author supplied the profile avatar, seven sample photos (`DemoPhoto01` through `DemoPhoto07`) and two demo videos (`PreviewClip01.mp4` and `PreviewClip02.mp4`). The two poster images are still frames from those videos. The demo profile uses the creator's public handle and a bundled image. No profile fetch or login is involved.
+
+## Artwork
+
+- The app icon and Instagram wordmark are branding references. The wordmark came from the Instagram interface. See the [Instagram brand resources](https://www.meta.com/brand/resources/instagram/instagram-brand/).
+- The `IG_*` image sets use reference artwork from the [unofficial Instagram and Threads icon collection](https://github.com/hongyinull/instagram-threads-icons/tree/c66539ee6c9c98452f7995fde4d7eaa58df6d6c7). The [upstream license](https://raw.githubusercontent.com/hongyinull/instagram-threads-icons/c66539ee6c9c98452f7995fde4d7eaa58df6d6c7/LICENSE) explicitly excludes the icon artwork from its MIT terms.
+- The app also uses system symbols and SwiftUI shapes. No external icon package runs in the app.
+
+## Offline map
+
+Made with [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/). The map is for visual previews. Boundaries and place names are approximate.
+
+| Local resource | Derived from | Format |
+| --- | --- | --- |
+| `InstagramLike/Media/cities.tsv` | [Populated places, 1:10m](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-populated-places/) v5.1.2 | One tab-separated row per place. Fields are English name, Arabic name, country, region, latitude, longitude and optional aliases. |
+| `InstagramLike/Media/world.map` | [Land](https://www.naturalearthdata.com/downloads/50m-physical-vectors/50m-land/) v4.1.0, [lakes](https://www.naturalearthdata.com/downloads/50m-physical-vectors/50m-lakes-reservoirs/) v5.0.0 and [boundary lines](https://www.naturalearthdata.com/downloads/50m-cultural-vectors/) v5.1.0, all at 1:50m | Each row starts with `land`, `lake` or `line` followed by simplified Web Mercator x/y pairs in units of 1/100000 of the world width. |
+
+The files are bundled with the project. No map service, access token or runtime download is used.

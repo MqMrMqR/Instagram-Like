@@ -1,0 +1,12 @@
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.mp4 binary
+*.map text linguist-generated=true
+*.tsv text linguist-generated=true
+*.pbxproj text
+*.xcscheme text
+*.swift text
+*.storyboard text
+*.svg text
+*.md text

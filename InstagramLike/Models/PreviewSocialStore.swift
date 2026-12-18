@@ -1,0 +1,481 @@
+import SwiftUI
+import Combine
+
+enum PreviewRoute: Hashable {
+    case chat(String), chatDetails(String), connections(Int), profile(String), accountConnections(String, Int), localPost(Int), activity, editProfile
+}
+@MainActor final class PreviewRouter: ObservableObject {
+    @Published var path: [PreviewRoute] = []
+    func open(_ route: PreviewRoute) { KeyboardDismissal.dismiss(); path.append(route) }
+}
+struct PreviewContact: Identifiable, Hashable {
+    var id: String { username }
+    let username: String
+    let name: String
+    var verified = false
+    var subtitle = "You: " + DemoIdentity.reply
+    var unread = false
+    static let directory = DemoIdentity.allCases.map { identity in
+        PreviewContact(username: identity.handle, name: identity.rawValue.capitalized + " Demo",
+                       unread: identity == .prism || identity == .canvas)
+    }
+    static let examples = Array(directory.prefix(8))
+    static func find(_ username: String) -> PreviewContact {
+        directory.first { $0.username == username } ?? PreviewContact(username: username, name: username)
+    }
+}
+final class FeedScrollState: ObservableObject {
+    @Published private var compactTabs: Set<AppTab> = []
+    @Published var searchPresented = false
+    @Published var creating = false
+    @Published var homeReset = 0
+    @Published var exploreReset = 0
+    @Published var profileReset = 0
+    @Published var messagesReset = 0
+    @Published var reelsReset = 0
+
+    func isCompact(_ tab: AppTab) -> Bool { compactTabs.contains(tab) }
+
+    func setCompact(_ value: Bool, for tab: AppTab) {
+        guard isCompact(tab) != value else { return }
+        if value { compactTabs.insert(tab) }
+        else { compactTabs.remove(tab) }
+    }
+
+    func resetLayout() {
+        compactTabs.removeAll()
+        searchPresented = false
+        creating = false
+    }
+}
+struct PreviewMessage: Identifiable, Codable {
+    var id = UUID()
+    var text: String
+    var outgoing: Bool
+    var date = Date()
+    var replyTo: String?
+    var replyID: UUID?
+    var reaction: String?
+    var attachment: String?
+    var sharedContent: SharedChatContent?
+    var editedAt: Date?
+}
+// Optional metadata keeps conversations saved by previous builds decodable.
+struct SharedChatContent: Codable {
+    var authorUsername: String
+    var mediaIndex: Int
+    var caption: String
+    var mediaID: String?
+    var postID: Int?
+    static func sample(index: Int) -> Self {
+        Self(authorUsername: "_.wp1", mediaIndex: index, caption: "A little inspiration ✨")
+    }
+}
+struct PreviewComment: Identifiable, Codable {
+    var id = UUID()
+    var username: String
+    var text: String
+    var likes: Int = 0
+    var liked = false
+    var age = "10w"
+    var pinned: Bool?
+}
+struct ConversationState: Codable, Equatable {
+    var unread: Bool?
+    var deleted = false
+    var folder: InboxFolder?
+    var nightSky: Bool?
+    var muted: Bool?
+    var nickname: String?
+}
+enum ChatScrollMetrics {
+    static func distanceToBottom(contentBottom: CGFloat, viewportBottom: CGFloat) -> CGFloat {
+        max(0, contentBottom - viewportBottom)
+    }
+    static func shouldShowJump(distance: CGFloat, wasVisible: Bool) -> Bool {
+        distance > (wasVisible ? 90 : 180)
+    }
+}
+@MainActor final class PreviewSocialStore: ObservableObject {
+    @Published private(set) var conversations: [String: [PreviewMessage]] = [:]
+    @Published private(set) var comments: [String: [PreviewComment]] = [:]
+    @Published private(set) var incomingMode: [String: Bool] = [:]
+    @Published private(set) var inbox: [String: ConversationState] = [:]
+    private let studio: PreviewStudio
+    @Published private(set) var notes: [String: String] = [:]
+    @Published private(set) var noteDetails: [String: NoteDetails] = [:]
+    @Published private(set) var usesSampleInbox = true
+    private var messagesReset = false
+    private var owner: String
+    private var savedInboxes: [String: SavedInbox] = [:]
+    private var selectionObserver: AnyCancellable?
+    private let key = "instagramlike.local-interactions.v1"
+    init(defaults: UserDefaults = .standard, studio: PreviewStudio? = nil, accounts: AccountStore? = nil) {
+        self.studio = studio ?? PreviewStudio.shared
+        owner = accounts?.selectedUsername ?? defaults.string(forKey: "instagramlike.publicProfiles.v1.selected") ?? PublicProfile.owner.username
+        do {
+            if let saved = try self.studio.loadArchive(SocialArchive.self, name: "social.json") {
+                apply(saved, owner: owner)
+            } else {
+                let chats = defaults.data(forKey: key + ".chats")
+                let comments = defaults.data(forKey: key + ".comments")
+                let inbox = defaults.data(forKey: key + ".inbox")
+                let legacy = SocialArchive(
+                    conversations: try chats.map { try JSONDecoder().decode([String: [PreviewMessage]].self, from: $0) } ?? [:],
+                    comments: try comments.map { try JSONDecoder().decode([String: [PreviewComment]].self, from: $0) } ?? [:],
+                    incomingMode: defaults.dictionary(forKey: key + ".incomingMode") as? [String: Bool] ?? [:],
+                    messagesReset: defaults.bool(forKey: "instagramlike.messagesReset"),
+                    inbox: try inbox.map { try JSONDecoder().decode([String: ConversationState].self, from: $0) }
+                )
+                apply(legacy, owner: owner)
+                // Checkpoint the legacy inbox before the user can switch accounts.
+                persist()
+            }
+        } catch {
+            self.studio.markArchiveUnreadable("social.json", error: error)
+        }
+        selectionObserver = accounts?.$selectedUsername.sink { [weak self] username in
+            self?.switchInbox(to: username)
+        }
+    }
+
+    private var currentInbox: SavedInbox {
+        SavedInbox(conversations: conversations, incomingMode: incomingMode, inbox: inbox,
+                   messagesReset: messagesReset, usesSamples: usesSampleInbox, notes: notes,
+                   noteDetails: noteDetails.isEmpty ? nil : noteDetails)
+    }
+
+    private func loadInbox(_ value: SavedInbox) {
+        conversations = value.conversations
+        incomingMode = value.incomingMode
+        inbox = value.inbox
+        messagesReset = value.messagesReset
+        usesSampleInbox = value.usesSamples
+        notes = value.notes
+        noteDetails = (value.noteDetails ?? [:]).filter { value.notes[$0.key] != nil && $0.value.isValid }
+    }
+
+    func switchInbox(to username: String) {
+        guard username != owner else { return }
+        savedInboxes[owner] = currentInbox
+        owner = username
+        loadInbox(savedInboxes[username] ?? SavedInbox())
+    }
+
+    var noteUsernames: [String] {
+        notes.keys.sorted { left, right in
+            let a = noteDetails[left]?.editedAt ?? .distantPast
+            let b = noteDetails[right]?.editedAt ?? .distantPast
+            return a == b ? left < right : a > b
+        }
+    }
+
+    func note(for username: String) -> InboxNote {
+        InboxNote(text: notes[username] ?? "", details: noteDetails[username])
+    }
+
+    func selectNote(_ username: String) -> NoteSelection {
+        NoteSelection(owner: owner, username: username, note: note(for: username))
+    }
+
+    @discardableResult func setNote(_ text: String, for username: String) -> Bool {
+        saveNote(InboxNote(text: text), selection: selectNote(username))
+    }
+
+    // A sheet may outlive its originating account or an import. Commit the text,
+    // appearance and pin together only while the original note is still current.
+    func saveNote(_ draft: InboxNote, selection: NoteSelection) -> Bool {
+        let username = selection.username
+        guard selection.owner == owner, AccountStore.isPublicHandle(username),
+              note(for: username) == selection.note else { return false }
+        let note = draft.preparedForSaving()
+        guard note.details.isValid else { return false }
+        var texts = notes
+        var details = noteDetails
+        texts[username] = note.isEmpty ? nil : note.text
+        details[username] = note.isEmpty ? nil : note.details
+        var updated = archive()
+        updated.inboxes?[owner]?.notes = texts
+        updated.inboxes?[owner]?.noteDetails = details.isEmpty ? nil : details
+        guard studio.saveArchive(updated, name: "social.json") else { return false }
+        notes = texts
+        noteDetails = details
+        return true
+    }
+
+    func replyToNote(_ selection: NoteSelection, text: String) -> Bool {
+        let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let username = selection.username
+        guard selection.owner == owner, username != owner, !value.isEmpty,
+              !selection.note.isEmpty, note(for: username) == selection.note else { return false }
+        var messages = messages(for: username)
+        messages.append(PreviewMessage(text: value, outgoing: true, replyTo: selection.note.summary))
+        let state = ConversationState(unread: false, folder: inbox[username]?.folder)
+        var updated = archive()
+        updated.inboxes?[owner]?.conversations[username] = messages
+        updated.inboxes?[owner]?.inbox[username] = state
+        guard studio.saveArchive(updated, name: "social.json") else { return false }
+        conversations[username] = messages
+        inbox[username] = state
+        return true
+    }
+    func messages(for username: String) -> [PreviewMessage] {
+        if let stored = conversations[username] { return stored }
+        guard usesSampleInbox, inbox[username]?.deleted != true, !messagesReset, PreviewContact.examples.contains(where: { $0.username == username }) else { return [] }
+        return [
+            PreviewMessage(text: DemoIdentity.invitation, outgoing: false),
+            PreviewMessage(text: DemoIdentity.reply, outgoing: true)
+        ]
+    }
+    func prepareConversation(_ username: String) {
+        if conversations[username] == nil { conversations[username] = messages(for: username) }
+        var settings = inbox[username] ?? ConversationState()
+        settings.deleted = false
+        settings.unread = false
+        inbox[username] = settings
+        persist()
+    }
+    func chatSettings(_ username: String) -> ConversationState { inbox[username] ?? ConversationState() }
+    func customizeChat(_ username: String, _ change: (inout ConversationState) -> Void) {
+        var settings = chatSettings(username)
+        change(&settings)
+        inbox[username] = settings
+        persist()
+    }
+    func send(_ text: String, to username: String, replyTo: String? = nil, replyID: UUID? = nil) {
+        let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty else { return }
+        var list = messages(for: username)
+        let original = replyID.flatMap { id in list.first { $0.id == id } }
+        list.append(PreviewMessage(text: value, outgoing: !isIncoming(username), replyTo: replyTo, replyID: original?.id))
+        storeNewMessages(list, username: username)
+    }
+    func sendAttachment(_ type: String, to username: String) {
+        guard ["photo", "reel"].contains(type) else { return }
+        var list = messages(for: username)
+        list.append(PreviewMessage(text: type == "reel" ? "Reel preview" : "Photo preview", outgoing: !isIncoming(username), attachment: type, sharedContent: .sample(index: list.count)))
+        storeNewMessages(list, username: username)
+    }
+    func isIncoming(_ username: String) -> Bool { incomingMode[username] ?? false }
+    func setIncoming(_ value: Bool, username: String) { incomingMode[username] = value; persist() }
+    func sendMedia(_ media: StudioMedia, to username: String, asReel: Bool = false) {
+        var list = messages(for: username)
+        let kind = asReel ? "reel" : media.kind == "video" ? "video" : "image"
+        list.append(PreviewMessage(text: kind == "image" ? "Photo" : "Video", outgoing: !isIncoming(username), attachment: kind,
+            sharedContent: SharedChatContent(authorUsername: username, mediaIndex: 0, caption: "", mediaID: media.id)))
+        storeNewMessages(list, username: username)
+    }
+    func sharePost(_ post: DemoPost, to username: String) {
+        var list = messages(for: username)
+        let custom = studio.post(post.id)
+        list.append(PreviewMessage(text: "Shared post by @" + post.username, outgoing: !isIncoming(username), attachment: { if case .localVideo = post.media { return "reel" }; return "post" }(),
+            sharedContent: SharedChatContent(authorUsername: post.username, mediaIndex: post.id % 2, caption: post.caption,
+                mediaID: custom?.mediaIDs.first ?? studio.mediaID(for: post.media), postID: post.id)))
+        storeNewMessages(list, username: username)
+    }
+    private func storeNewMessages(_ list: [PreviewMessage], username: String) {
+        conversations[username] = list
+        var settings = chatSettings(username)
+        settings.deleted = false
+        settings.unread = list.last.map { !$0.outgoing } ?? false
+        inbox[username] = settings
+        persist()
+    }
+    // Switching accounts to read badge counts would also change the active draft.
+    func unreadChatCount(for username: String) -> Int {
+        guard let data = username == owner ? currentInbox : savedInboxes[username] else { return 0 }
+        var count = data.inbox.filter { entry in
+            entry.key != username && !entry.value.deleted && entry.value.unread == true
+        }.count
+        if data.usesSamples && !data.messagesReset {
+            count += PreviewContact.examples.filter { contact in
+                let state = data.inbox[contact.username]
+                return contact.username != username && contact.unread && state?.unread == nil && state?.deleted != true
+            }.count
+        }
+        return count
+    }
+    func hasOtherUnread(_ profiles: [PublicProfile], excluding current: String) -> Bool {
+        profiles.contains {
+            $0.username != current && (unreadChatCount(for: $0.username) > 0 || studio.unreadActivityCount(for: $0.username) > 0)
+        }
+    }
+    var hasUnreadMessages: Bool {
+        if inbox.contains(where: { $0.key != owner && !$0.value.deleted && $0.value.unread == true }) { return true }
+        return usesSampleInbox && !messagesReset && PreviewContact.examples.contains {
+            $0.username != owner && isUnread($0.username)
+        }
+    }
+    func folder(for username: String) -> InboxFolder {
+        if let folder = inbox[username]?.folder { return folder }
+        if usesSampleInbox && username == DemoIdentity.cinema.handle { return .requests }
+        if usesSampleInbox && username == DemoIdentity.echo.handle { return .general }
+        return .primary
+    }
+    func moveConversation(_ username: String, to folder: InboxFolder) {
+        guard inbox[username]?.deleted != true else { return }
+        inbox[username, default: ConversationState()].folder = folder
+        persist()
+    }
+    func markRead(_ usernames: [String]) {
+        for username in usernames where isUnread(username) {
+            inbox[username, default: ConversationState()].unread = false
+        }
+        persist()
+    }
+    func isUnread(_ username: String) -> Bool {
+        guard inbox[username]?.deleted != true else { return false }
+        return inbox[username]?.unread ?? (usesSampleInbox && !messagesReset && PreviewContact.find(username).unread)
+    }
+    func markUnread(_ unread: Bool, username: String) {
+        guard inbox[username]?.deleted != true else { return }
+        var value = inbox[username] ?? ConversationState(); value.unread = unread; inbox[username] = value; persist()
+    }
+    func deleteConversation(_ username: String) {
+        conversations[username] = []; inbox[username] = ConversationState(unread: false, deleted: true)
+        incomingMode.removeValue(forKey: username); persist()
+    }
+    func sortedContacts(_ candidates: [PreviewContact]) -> [PreviewContact] {
+        var seen = Set<String>()
+        let values = candidates.filter {
+            seen.insert($0.username).inserted && inbox[$0.username]?.deleted != true && (!messagesReset || conversations[$0.username]?.isEmpty == false)
+        }
+        // Keep a stable original order for contacts with no message history.
+        return values.enumerated().sorted { lhs, rhs in
+            let left = conversations[lhs.element.username]?.last?.date ?? .distantPast
+            let right = conversations[rhs.element.username]?.last?.date ?? .distantPast
+            return left == right ? lhs.offset < rhs.offset : left > right
+        }.map(\.element)
+    }
+    func rename(_ old: String, to new: String) {
+        guard old != new else { return }
+        var archives = archive().inboxes ?? [:]
+        if let renamed = archives.removeValue(forKey: old) { archives[new] = renamed }
+        for key in Array(archives.keys) {
+            guard var value = archives[key] else { continue }
+            if let messages = value.conversations.removeValue(forKey: old) {
+                var ids = Set<UUID>()
+                value.conversations[new] = ((value.conversations[new] ?? []) + messages)
+                    .filter { ids.insert($0.id).inserted }.sorted { $0.date < $1.date }
+            }
+            for peer in Array(value.conversations.keys) {
+                guard var messages = value.conversations[peer] else { continue }
+                for index in messages.indices where messages[index].sharedContent?.authorUsername == old {
+                    messages[index].sharedContent?.authorUsername = new
+                }
+                value.conversations[peer] = messages
+            }
+            if let state = value.inbox.removeValue(forKey: old) { value.inbox[new] = state }
+            if let mode = value.incomingMode.removeValue(forKey: old) { value.incomingMode[new] = mode }
+            if let note = value.notes.removeValue(forKey: old) {
+                value.notes[new] = note
+                let details = value.noteDetails?.removeValue(forKey: old)
+                value.noteDetails?[new] = details
+            }
+            archives[key] = value
+        }
+        savedInboxes = archives
+        if owner == old { owner = new }
+        loadInbox(archives[owner] ?? SavedInbox())
+        for key in Array(comments.keys) {
+            var list = comments[key] ?? []
+            for index in list.indices where list[index].username == old { list[index].username = new }
+            comments[key] = list
+        }
+        persist()
+    }
+
+    func archive() -> SocialArchive {
+        var archives = savedInboxes
+        archives[owner] = currentInbox
+        return SocialArchive(conversations: [:], comments: comments, incomingMode: [:], inboxes: archives)
+    }
+
+    func apply(_ archive: SocialArchive, owner: String) {
+        self.owner = owner
+        comments = archive.comments
+        savedInboxes = archive.scoped(to: owner).inboxes ?? [:]
+        loadInbox(savedInboxes[owner] ?? SavedInbox())
+    }
+
+    func react(_ emoji: String, to messageID: UUID, in username: String) {
+        var list = messages(for: username)
+        guard let index = list.firstIndex(where: { $0.id == messageID }) else { return }
+        list[index].reaction = list[index].reaction == emoji ? nil : emoji
+        conversations[username] = list; persist()
+    }
+    func commentTotal(_ post: Int, configured: Int? = nil) -> Int {
+        if let configured { return configured }
+        return studio.post(post)?.comments ?? commentList(for: post).count
+    }
+    func commentList(for post: Int) -> [PreviewComment] {
+        if let stored = comments[String(post)] { return stored }
+        if let value = studio.post(post), value.isSample != true { return [] }
+        return [
+            PreviewComment(username: DemoIdentity.comet.handle, text: "Angel", likes: 2),
+            PreviewComment(username: DemoIdentity.fern.handle, text: "❤️", likes: 1),
+            PreviewComment(username: DemoIdentity.indigo.handle, text: "❤️❤️❤️", likes: 1, age: "9w"),
+            PreviewComment(username: DemoIdentity.lagoon.handle, text: "Perfection ❤️", likes: 17),
+            PreviewComment(username: DemoIdentity.mist.handle, text: "Love this ❤️", likes: 1),
+            PreviewComment(username: DemoIdentity.nova.handle, text: "so beautiful ✨", likes: 1, age: "3w")
+        ]
+    }
+    func addComment(_ text: String, post: Int, username: String) {
+        let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty else { return }
+        var list = commentList(for: post); list.append(PreviewComment(username: username, text: value, age: "now"))
+        comments[String(post)] = list; persist()
+    }
+    func likeComment(_ id: UUID, post: Int) {
+        var list = commentList(for: post)
+        guard let index = list.firstIndex(where: { $0.id == id }) else { return }
+        list[index].liked.toggle(); list[index].likes = max(0, list[index].likes + (list[index].liked ? 1 : -1))
+        comments[String(post)] = list; persist()
+    }
+    func replaceComments(_ values: [PreviewComment], post: Int) { comments[String(post)] = values; persist() }
+    func setCommentPinned(_ id: UUID, post: Int, pinned: Bool) {
+        var values = commentList(for: post)
+        guard let index = values.firstIndex(where: { $0.id == id }) else { return }
+        values[index].pinned = pinned; replaceComments(values, post: post)
+    }
+    func updateMessage(_ id: UUID, in username: String, text: String, media: StudioMedia? = nil) {
+        var list = messages(for: username)
+        guard let index = list.firstIndex(where: { $0.id == id }), !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || media != nil || list[index].attachment != nil else { return }
+        list[index].text = text; list[index].editedAt = Date()
+        if list[index].sharedContent != nil { list[index].sharedContent?.caption = text }
+        if let media {
+            list[index].sharedContent?.mediaID = media.id
+            if list[index].sharedContent == nil { list[index].sharedContent = SharedChatContent(authorUsername: username, mediaIndex: 0, caption: "", mediaID: media.id) }
+            if ["image", "video"].contains(list[index].attachment ?? "") { list[index].attachment = media.kind == "video" ? "video" : "image" }
+        }
+        conversations[username] = list; persist()
+    }
+    func deleteMessage(_ id: UUID, in username: String) {
+        var list = messages(for: username); list.removeAll { $0.id == id }; conversations[username] = list; persist()
+    }
+    func resetMessages() { conversations = [:]; incomingMode = [:]; inbox = [:]; messagesReset = true; persist() }
+    func resetFeedComments() { comments = [:]; persist() }
+    // Seed comment IDs must be stable between reads so a tap can find its row.
+    func prepareComments(for post: Int) {
+        if comments[String(post)] == nil { comments[String(post)] = commentList(for: post) }
+    }
+    private func persist() {
+        studio.saveArchive(archive(), name: "social.json")
+    }
+}
+
+// Relative labels are derived from saved send times; editing never resets the clock.
+enum PreviewTime {
+    static func age(_ date: Date, now: Date = Date()) -> String {
+        let seconds = max(0, now.timeIntervalSince(date))
+        if seconds < 60 { return "Just now" }
+        if seconds < 3600 { return "\(Int(seconds / 60))m ago" }
+        if seconds < 86400 { return "\(Int(seconds / 3600))h ago" }
+        if seconds < 604800 { return "\(Int(seconds / 86400))d ago" }
+        if seconds < 31536000 { return "\(Int(seconds / 604800))w ago" }
+        return "\(Int(seconds / 31536000))y ago"
+    }
+    static func inbox(_ message: PreviewMessage, now: Date = Date()) -> String {
+        (message.outgoing ? "You: " : "") + message.text + " · " + age(message.date, now: now)
+    }
+}
