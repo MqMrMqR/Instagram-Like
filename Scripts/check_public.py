@@ -12,7 +12,7 @@ PROJECT = "InstagramLike.xcodeproj/project.pbxproj"
 SCHEME = "InstagramLike.xcodeproj/xcshareddata/xcschemes/InstagramLike.xcscheme"
 INFO = "InstagramLike/Info.plist"
 REQUIRED = {
-    PROJECT, SCHEME, INFO, ".gitignore", ".gitattributes", "README.md", "README.ar.md",
+    PROJECT, SCHEME, INFO, ".gitignore", ".gitattributes", "README.md",
     "ASSET_SOURCES.md", "Scripts/test.sh", "Scripts/check_public.py", "Scripts/package_ipa.py",
     "Tests/OfflineTests.swift", "InstagramLike/App/LaunchScreen.storyboard",
     "InstagramLike/Media/world.map", "InstagramLike/Media/cities.tsv",
