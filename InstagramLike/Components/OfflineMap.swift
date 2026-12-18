@@ -9,8 +9,6 @@ struct OfflineMap<Markers: View>: View {
     @State private var atlas: OfflineAtlas?
     @GestureState private var movement: AtlasCamera?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.locale) private var locale
-    private var arabic: Bool { locale.language.languageCode?.identifier == "ar" }
 
     var body: some View {
         GeometryReader { proxy in
@@ -101,7 +99,7 @@ struct OfflineMap<Markers: View>: View {
         for city in atlas.cities.prefix(count) {
             let p = city.point.applying(transform)
             guard bounds.contains(p), !occupied.contains(where: { $0.contains(p) }) else { continue }
-            let label = arabic && !city.arabic.isEmpty ? city.arabic : city.place.name
+            let label = city.place.name
             let font = Font.system(size: zoom < 2 ? 10.5 : 11.5, weight: .medium)
             let text = context.resolve(Text(verbatim: label).font(font).foregroundColor(.white.opacity(zoom < 2 ? 0.75 : 0.86)))
             let measured = text.measure(in: CGSize(width: 200, height: 18))
