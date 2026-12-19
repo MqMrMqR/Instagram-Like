@@ -13,8 +13,8 @@ SCHEME = "InstagramLike.xcodeproj/xcshareddata/xcschemes/InstagramLike.xcscheme"
 INFO = "InstagramLike/Info.plist"
 REQUIRED = {
     PROJECT, SCHEME, INFO, ".gitignore", ".gitattributes", "README.md", "PULL_REQUEST_TEMPLATE.md",
-    "ASSET_SOURCES.md", "Scripts/test.sh", "Scripts/check_public.py", "Scripts/package_ipa.py",
-    "Tests/OfflineTests.swift", "InstagramLike/App/LaunchScreen.storyboard",
+    "Scripts/profile_bridge.py", "ASSET_SOURCES.md", "Scripts/test.sh", "Scripts/check_public.py", "Scripts/package_ipa.py",
+    "Tests/OfflineTests.swift", "Tests/ProfileBridgeTests.py", "InstagramLike/App/LaunchScreen.storyboard",
     "InstagramLike/Media/world.map", "InstagramLike/Media/cities.tsv",
     "InstagramLike/Media/PreviewClip01.mp4", "InstagramLike/Media/PreviewClip02.mp4",
     "InstagramLike/Assets.xcassets/Contents.json", "InstagramLike/App/InstagramLikeApp.swift",
@@ -46,20 +46,24 @@ def inspect(name, data, source):
     def flag(message):
         errors.append(f"{source} — {name} — {message}")
 
-    previews = {"Preview/Home.png", "Preview/Inbox.png", "Preview/Profile.png"}
+    previews = {"Preview/Demo.webp", "Preview/Home.png", "Preview/Inbox.png", "Preview/Profile.png"}
     if name not in REQUIRED and name not in previews and not (SOURCE.fullmatch(name) or ASSET.fullmatch(name)):
         flag("unexpected file for this demo")
         return
     if len(data) >= 25_000_000:
         flag("large file, review before publishing")
-    if name.endswith((".png", ".jpg", ".mp4")):
+    if name.endswith((".png", ".jpg", ".mp4", ".webp")):
         if any(tag in data for tag in (b"FBMD", b"dc:creator", b"com.apple.quicktime.location", b"/Users/")):
             flag("review media metadata")
         return
     if PERSONAL.search(data):
         flag("possible local path, email or credential")
     if name.startswith("InstagramLike/") and name.endswith((".swift", ".plist", ".storyboard")):
-        if REMOTE.search(data.replace(b"http://www.apple.com/DTDs/PropertyList-1.0.dtd", b"")):
+        # The explicit, one-time import is isolated from feed, chat and account storage.
+        if name == "InstagramLike/Models/InstagramLogin.swift":
+            if re.search(rb"https?://", data):
+                flag("do not bundle a bridge URL or remote credentials")
+        elif REMOTE.search(data.replace(b"http://www.apple.com/DTDs/PropertyList-1.0.dtd", b"")):
             flag("network service or remote asset loader")
     if name == PROJECT:
         if re.search(rb"DEVELOPMENT_TEAM|PROVISIONING_PROFILE|DevelopmentTeam|CODE_SIGN_IDENTITY|"
@@ -71,7 +75,7 @@ def inspect(name, data, source):
             flag("unexpected display name")
     if name == INFO:
         settings = plistlib.loads(data)
-        if settings != {"CFBundleURLTypes": [{"CFBundleURLName": "Instagram-Like local links",
+        if settings != {"CFBundleURLTypes": [{"CFBundleURLName": "Instagram-replica local links",
                                             "CFBundleURLSchemes": ["instagramlike"]}]}:
             flag("review application configuration")
 

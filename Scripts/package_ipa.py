@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Build an iPhone Release IPA for signing, or check an existing IPA without installing it.
 
-    xcrun python3 Scripts/package_ipa.py build ~/Downloads/Instagram-Like.ipa
-    xcrun python3 Scripts/package_ipa.py check ~/Downloads/Instagram-Like.ipa
+    xcrun python3 Scripts/package_ipa.py build ~/Downloads/Instagram-replica.ipa
+    xcrun python3 Scripts/package_ipa.py check ~/Downloads/Instagram-replica.ipa
 
 The checker reads the launch metadata from the packaged app, including the compiled
 storyboard entry point. It does not install anything or verify signing identities.
@@ -43,7 +43,7 @@ def check_ipa(path, for_signing=False):
         info = read_plist("Info.plist")
         require(info.get("CFBundleIdentifier") == BUNDLE_ID, "Bundle identifier changed")
         require(info.get("CFBundleDisplayName") == "Instagram", "Unexpected home screen name")
-        require(info.get("CFBundleURLTypes") == [{"CFBundleURLName": "Instagram-Like local links",
+        require(info.get("CFBundleURLTypes") == [{"CFBundleURLName": "Instagram-replica local links",
                                                   "CFBundleURLSchemes": ["instagramlike"]}],
                 "Unexpected URL scheme")
         require(info.get("CFBundleSupportedPlatforms") == ["iPhoneOS"], "Not an iPhone device build")
