@@ -1,12 +1,16 @@
-# Instagram-Like
+# Instagram-replica
 
 SwiftUI · iPhone · iOS 17+
 
-An unofficial Instagram UI replica for iPhone. Explore a feed, Reels, stories, messages, profiles and creator insights using local demo data. No Instagram login, API key or server is required.
+An unofficial SwiftUI study of Instagram for iPhone. Switch between local accounts, edit both sides of a chat, put Notes on a map and see your post count change as you publish. The demo runs offline without a login, API key or server.
 
-**[Download the iPhone IPA](https://github.com/MqMrMqR/Instagram-Like/releases/latest/download/Instagram-Like.ipa)** · [Release notes](https://github.com/MqMrMqR/Instagram-Like/releases/latest) · [Contribute](#contribute)
+**[Download the iPhone IPA](https://github.com/MqMrMqR/Instagram-replica/releases/latest/download/Instagram-replica.ipa)** · [Release notes](https://github.com/MqMrMqR/Instagram-replica/releases/latest) · [Contribute](#contribute)
 
 The IPA is unsigned. Sign it with your own Apple development credentials before installing it on an iPhone. To try it in Simulator, [run the project in Xcode](#try-it).
+
+[![15-second demo of the floating dock, Notes map, post counts and account switching](Preview/Demo.webp)](https://github.com/MqMrMqR/Instagram-replica/releases/latest/download/Demo.mp4)
+
+[15-second demo](https://github.com/MqMrMqR/Instagram-replica/releases/latest/download/Demo.mp4) · [iPhone tour with captions](https://github.com/MqMrMqR/Instagram-replica/releases/latest/download/iPhone-tour.mp4) · [Try a first issue](https://github.com/MqMrMqR/Instagram-replica/issues/3)
 
 <p align="center">
   <img src="Preview/Home.png" width="30%" alt="Home feed">
@@ -35,23 +39,54 @@ For a physical device, use your own development team and a unique bundle identif
 | Messages | Try chat folders, replies, reactions, notes and map pins. Each account keeps its own conversations. |
 | Notes map | Search for a city by name, enter coordinates such as `24.7, 46.7`, or tap the map to place a pin. |
 | Creator dashboard | Tap the settings gear to edit simulated statistics and apply follower-based presets. |
-| Settings | Import media, manage local accounts, export a backup or recover a previous save. |
+| Settings | Search for controls, change profile counts, edit notes and conversations, import media or restore a backup. |
+
+## Profile counts
+
+Open **Profile → ☰ → Profile counts**. Each value is independent. Automatic counts change when you publish or delete a post, follow or unfollow someone, or change the local follower list. A carousel counts once. Stories and highlights alone do not count as posts.
+
+Demo and imported totals can include activity outside the local lists. For example, starting at 16,800 followers and adding one gives 16,801. The compact profile may still show 16.8K. Settings shows the exact total. Select **Use local records only** to remove the starting difference for one count.
+
+Turn on **Override** to freeze a number. Type an integer or a compact value such as `16.8K`. Turn it off to reveal the updated automatic total. Tap **Save** and check the confirmation. You can also edit counts from **Edit profile**.
+
+## Import your own profile
+
+Open **Profile → ☰ → Create or import account → Fill from Instagram**. For a saved account, switch to it and choose **Saved accounts → Update my profile from Instagram → Fill from Instagram**. Review the preview, tap **Use these details**, correct any mistakes and save. This copies a snapshot. It does not sync future Instagram activity or write back to Instagram.
+
+- **Screenshot** · Pick a full, upright English profile screenshot with all three counts visible. Apple Vision reads the text on device and crops the avatar. Check similar-looking letters, rounded counts, bio lines and any note overlapping the picture.
+- **Personal export** · In Instagram's Accounts Center, open **Your information and permissions → Export your information**. Request JSON for all time and include profile information, followers, following and posts. Unzip it in Files, then choose the folder. You can select `personal_information.json` alone for basic fields. Only included files and supported fields are read. Missing or partial lists can produce incomplete totals.
+- **Professional account** · An optional [Instagram Login](https://www.postman.com/meta/instagram/documentation/6yqw8pt/instagram-api) connector is available for Creator and Business accounts. It requires your own backend. The app does not look up personal accounts by username alone.
+
+### Optional Instagram Login setup
+
+Skip this section for the offline demo, screenshots and JSON imports. The included [development bridge](Scripts/profile_bridge.py) is a single-process example. Its flow has been tested with synthetic profile data. A live Meta integration needs separate testing with your own app.
+
+1. In Meta for Developers, configure Instagram API with Instagram Login. Enable `instagram_business_basic` and grant your professional test account access to the app. Register the exact HTTPS redirect URI `https://your-domain.example/oauth/callback`.
+2. On your server set `PUBLIC_ORIGIN` to your own HTTPS origin without a path, `INSTAGRAM_APP_ID` to the Instagram app ID, `INSTAGRAM_APP_SECRET` via your server's secret manager and `INSTAGRAM_GRAPH_VERSION` to the supported version selected in your Meta app (format `vNN.N`). Keep the secret out of Xcode and Git.
+3. Run `python3 Scripts/profile_bridge.py`. Route `/v1/instagram/` and `/oauth/callback` through your HTTPS reverse proxy to the same loopback process on port 8765 (or `PORT`). Disable logging of callback query strings, request bodies and authorization headers. Restrict access to your test users. Review Meta's access requirements before making the service public.
+4. In **Connect a professional account**, enter only your HTTPS origin and tap **Continue with Instagram**. Check the app and requested permission on Instagram's page. The server exchanges the code, reads available profile fields and redirects to the app with a single-use ticket valid for 60 seconds. The app can download the avatar from Instagram's media CDN. No Meta token is saved in the iPhone backup. Available fields depend on API version and access.
 
 ## Data and privacy
 
-- The app ships with seven demo photos, two short videos and local example profiles. Search and profile images use the local directory. There is no account authorization, remote profile lookup, analytics SDK or live post delivery.
+- The app ships with seven demo photos, two short videos and local example profiles. Search and profile images use the local directory. Only the optional professional import contacts a profile service. No server address or developer credentials are bundled. There is no analytics SDK or live post delivery.
 - The map uses [bundled Natural Earth data](ASSET_SOURCES.md#offline-map). It has city search and manual pins without location permission or online street search.
-- **Settings → Accounts → Import Connections** reads a JSON file you choose and adds up to 50 usernames per import. No personal exports are included.
+- **Settings → Import connections** lets you choose follower or following JSON files. No personal exports are included.
 - Backups can contain messages, media, account information and manually selected locations. Treat them as private. Integrity checks do not encrypt backups.
 - Opening a web link that you add can launch the system browser. Photos and Files use the system pickers.
 
 ## Contribute
 
-**First pull request? Welcome!** If you spot a detail that feels off, a small fix is a great place to start. [Report a bug or suggest an idea](https://github.com/MqMrMqR/Instagram-Like/issues/new) or [open a pull request](https://github.com/MqMrMqR/Instagram-Like/compare) directly.
+**First pull request? Welcome!** If you spot a detail that feels off, a small fix is a great place to start. [Report a bug or suggest an idea](https://github.com/MqMrMqR/Instagram-replica/issues/new) or [open a pull request](https://github.com/MqMrMqR/Instagram-replica/compare) directly.
 
-- **Design** · Compare the Notes bubbles on small and large iPhones. Share a screenshot or adjust the spacing.
-- **Accessibility** · Try navigating the floating dock with VoiceOver. Improve a label or the focus order.
-- **Testing** · Add a regression test for a tricky crop, a map pin or a note that wraps across lines.
+Pick a starter task and comment on the issue so other contributors know who is working on it.
+
+| Task | Where to start |
+| --- | --- |
+| [Check the floating dock with VoiceOver](https://github.com/MqMrMqR/Instagram-replica/issues/1) | `FloatingTabBar` in `App/RootView.swift` |
+| [Make profile counts readable with large text](https://github.com/MqMrMqR/Instagram-replica/issues/2) | `ProfileCountRows` in `Screens/SettingsTools.swift` |
+| [Test a partial JSON export](https://github.com/MqMrMqR/Instagram-replica/issues/3) | `Tests/OfflineTests.swift` |
+
+If this project helped you learn SwiftUI, a star makes it easier for others to find. Bug reports with a device model, iOS version and steps to reproduce are welcome too.
 
 **AI-assisted contributions are welcome.** Feel free to use AI for code, tests, design ideas or documentation. Review the changes yourself and tell us what you tested. Keep private conversations, signing credentials and personal exports out of prompts and commits.
 
@@ -69,15 +104,17 @@ xcodebuild -project InstagramLike.xcodeproj -scheme InstagramLike \
   CODE_SIGNING_ALLOWED=NO build
 ```
 
-The first check reviews the file set and selected settings. It does not inspect a repository’s history or the GitHub account used to publish it. The test script checks map placement, city search, note handling and crop geometry.
+The first check reviews the file set and selected settings. It does not inspect a repository’s history or the GitHub account used to publish it. The test script checks counts, profile exports, map placement, city search, note handling, crop geometry and the optional sign-in flow with a synthetic profile.
 
 To generate and verify an **unsigned** iPhone package with the example bundle identifier, use a new output path.
 
 ```sh
-xcrun python3 Scripts/package_ipa.py build ../Instagram-Like.ipa
-xcrun python3 Scripts/package_ipa.py check ../Instagram-Like.ipa
+xcrun python3 Scripts/package_ipa.py build ../Instagram-replica.ipa
+xcrun python3 Scripts/package_ipa.py check ../Instagram-replica.ipa
 ```
 
-## Credits
+## Credits and reuse
+
+The repository currently has no general code license. Please ask before redistributing the code.
 
 This independent UI study has no affiliation with Instagram or Meta. Some controls simulate interactions locally. See [Asset sources](ASSET_SOURCES.md) for artwork, demo media and map credits. Review redistribution rights before reusing any third-party material.

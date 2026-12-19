@@ -6,6 +6,10 @@ This is an independent UI study. The inclusion of media or artwork does not gran
 
 The project author supplied the profile avatar, seven sample photos (`DemoPhoto01` through `DemoPhoto07`) and two demo videos (`PreviewClip01.mp4` and `PreviewClip02.mp4`). The two poster images are still frames from those videos. The demo profile uses the creator's public handle and a bundled image. No profile fetch or login is involved.
 
+## Preview recordings
+
+The project author supplied the iPhone recordings. The walkthrough also uses an iOS simulator running a local demo account. The recordings are silent and the README preview uses English captions. They are separate from the media bundled with the app.
+
 ## Artwork
 
 - The app icon and Instagram wordmark are branding references. The wordmark came from the Instagram interface. See the [Instagram brand resources](https://www.meta.com/brand/resources/instagram/instagram-brand/).
