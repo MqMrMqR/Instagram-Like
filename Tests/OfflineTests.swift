@@ -2,7 +2,31 @@ import Foundation
 
 @main
 enum OfflineTests {
-    static func main() {
+    static func main() throws {
+        precondition(ProfileMetric.parse("0") == 0)
+        precondition(ProfileMetric.parse("16.8k") == 16_800)
+        precondition(ProfileMetric.parse("2,345") == 2_345)
+        precondition(ProfileMetric.parse("1.25M") == 1_250_000)
+        for invalid in ["", "-8", "5.8", "5,2", "12a", "1e3", "1001B"] {
+            precondition(ProfileMetric.parse(invalid) == nil)
+        }
+        let base = ProfileTotals(posts: 8, followers: 16_800, following: 0)
+        let current = ProfileTotals(posts: 23, followers: 0, following: 28)
+        precondition(current.automatic(adding: base) == ProfileTotals(posts: 31, followers: 16_800, following: 28))
+        let temp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: temp, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: temp) }
+        let profile = #"{"profile_user":[{"string_map_data":{"Username":{"value":"Demo.User"},"Name":{"value":"Demo"},"Bio":{"value":"Hello"}}}]}"#
+        try Data(profile.utf8).write(to: temp.appendingPathComponent("personal_information.json"))
+        for (file, json) in [("followers_1", "[{},{}]"), ("followers_2", "[{}]"),
+                             ("following", #"{"relationships_following":[{}]}"#), ("posts_1","[{},{}]")] {
+            try Data(json.utf8).write(to: temp.appendingPathComponent(file + ".json"))
+        }
+        let read = try ProfileSnapshot.fromFiles(temp)
+        precondition(read.username == "demo.user" && read.name == "Demo" && read.bio == "Hello")
+        precondition(read.followers == 3 && read.following == 1 && read.posts == 2)
+        precondition((try? ProfileSnapshot.fromJSON(Data("{}".utf8))) == nil)
+        print("PASS  Profile counts, overrides, JSON export and split followers files")
         let directory = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
         let atlas = OfflineAtlas(directory: directory)
         precondition(!atlas.coast.isEmpty && !atlas.lakes.isEmpty && !atlas.borders.isEmpty)
