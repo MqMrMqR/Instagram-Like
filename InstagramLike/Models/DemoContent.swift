@@ -53,6 +53,7 @@ struct PublicProfile: Identifiable, Codable, Equatable {
     var posts: String?
     var followers: String?
     var following: String?
+    var countOffsets: ProfileTotals?
     var localAvatar: String?
     var verified = false
     var updatedAt: Date?
@@ -116,5 +117,53 @@ enum PreviewMentions {
             guard !username.isEmpty, username.contains(where: { $0 != "." }) else { return nil }
             return (username, NSRange(location: match.range.location, length: username.utf16.count + 1))
         }
+    }
+}
+
+extension PublicProfile {
+    subscript(_ metric: ProfileMetric) -> String? {
+        get {
+            switch metric {
+            case .posts: posts
+            case .followers: followers
+            case .following: following
+            }
+        }
+        set {
+            switch metric {
+            case .posts: posts = newValue
+            case .followers: followers = newValue
+            case .following: following = newValue
+            }
+        }
+    }
+
+    // Older archives stored the demo snapshot in the same fields as manual
+    // edits. Preserve other custom values, including an explicit zero.
+    @MainActor private static let ownerSamplePosts = PreviewStudio.samplePosts().filter {
+        $0.username == PublicProfile.owner.username && !$0.placements.isDisjoint(with: ["home","reels","profile","explore"])
+    }.count
+    @MainActor var countDraft: Self {
+        guard countOffsets == nil else { return self }
+        var result = self
+        var offsets = ProfileTotals()
+        if username == Self.owner.username {
+            if posts == Self.owner.posts {
+                offsets.posts = 31 - Self.ownerSamplePosts
+                result.posts = nil
+            }
+            if followers == Self.owner.followers { offsets.followers = 16_800; result.followers = nil }
+            if following == Self.owner.following { result.following = nil }
+        }
+        result.countOffsets = offsets
+        return result
+    }
+
+    func totals(local: ProfileTotals) -> ProfileTotals {
+        var result = local.automatic(adding: countOffsets ?? ProfileTotals())
+        for key in ProfileMetric.allCases {
+            if let raw = self[key], let value = ProfileMetric.parse(raw) { result[key] = value }
+        }
+        return result
     }
 }

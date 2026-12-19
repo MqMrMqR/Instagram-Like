@@ -435,7 +435,8 @@ enum StudioError: LocalizedError {
         state.preferences[owner] = mine
         accounts.restore(archive); persist()
     }
-    func setPreferences(_ draft: AccountPreferences, for username: String, owner: String? = nil) {
+    @discardableResult func setPreferences(_ draft: AccountPreferences, for username: String, owner: String? = nil) -> Bool {
+        let previousState = state
         let previous = preferences(username)
         var value = draft
         // Nested editors may have updated other viewer relationships since opening.
@@ -476,7 +477,8 @@ enum StudioError: LocalizedError {
             else { other.followers.removeAll { $0 == username } }
             state.preferences[name] = other
         }
-        persist()
+        guard persist() else { state = previousState; return false }
+        return true
     }
     func follows(_ username: String, owner: String) -> Bool {
         username == owner || preferences(owner).following.contains(username) || preferences(username).followers.contains(owner)
@@ -509,12 +511,15 @@ enum StudioError: LocalizedError {
     func isCloseFriend(_ username: String, owner: String) -> Bool { preferences(username).friendships?[owner]?.isCloseFriend ?? false }
     func setFollowing(_ following: Bool, username: String, owner: String) {
         guard username != owner else { return }
+        let previousState = state
         var target = preferences(username)
         target.followers.removeAll { $0 == owner }; if following { target.followers.append(owner) }
         var mine = preferences(owner); mine.following.removeAll { $0 == username }; if following { mine.following.append(username) }
-        state.preferences[username] = target; state.preferences[owner] = mine; persist()
+        state.preferences[username] = target; state.preferences[owner] = mine
+        if !persist() { state = previousState }
     }
-    func save(_ post: StudioPost) {
+    @discardableResult func save(_ post: StudioPost) -> Bool {
+        let previousState = state
         var post = post
         if let thoughts = post.repostThoughts {
             let remaining = thoughts.filter { post.repostedBy?.contains($0.key) == true }
@@ -527,7 +532,8 @@ enum StudioError: LocalizedError {
             }
             state.posts[index] = post
         } else { state.posts.insert(post, at: 0) }
-        persist()
+        guard persist() else { state = previousState; return false }
+        return true
     }
     private func removeFromGrid(_ post: StudioPost) {
         guard var display = state.preferences[post.username]?.display else { return }
@@ -552,6 +558,23 @@ enum StudioError: LocalizedError {
         state.enabled ? state.posts.filter { state.showSamples || $0.isSample != true }
             : Self.samplePosts().map { sampleReactions[$0.id] ?? $0 }
     }
+    func localCounts(_ username: String, draft: AccountPreferences? = nil) -> ProfileTotals {
+        let prefs = draft ?? preferences(username)
+        let posts = visiblePosts.lazy.filter {
+            $0.username == username && !$0.placements.isDisjoint(with: ["home", "reels", "profile", "explore"])
+        }.count
+        return ProfileTotals(posts: posts, followers: prefs.followers.count, following: prefs.following.count)
+    }
+
+    func counts(_ profile: PublicProfile) -> ProfileTotals {
+        profile.countDraft.totals(local: localCounts(profile.username))
+    }
+
+    func followerNumber(_ username: String, accounts: AccountStore) -> String {
+        guard let profile = accounts.profile(for: username) else { return String(localCounts(username).followers) }
+        return String(counts(profile).followers)
+    }
+
     func posts(at location: String, username: String? = nil) -> [StudioPost] {
         visiblePosts.filter { $0.placements.contains(location) && (username == nil || $0.username == username) }
     }
@@ -859,7 +882,7 @@ enum StudioError: LocalizedError {
     static func safeFilename(_ value: String) -> Bool {
         value.range(of: #"^[A-Za-z0-9-]+\.(jpg|jpeg|png|heic|heif|gif|webp|mp4|mov|m4v)$"#, options: [.regularExpression, .caseInsensitive]) != nil
     }
-    func persist() {
+    @discardableResult func persist() -> Bool {
         saveArchive(state, name: "studio.json")
     }
 

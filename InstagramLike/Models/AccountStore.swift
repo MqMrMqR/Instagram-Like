@@ -64,7 +64,8 @@ final class AccountStore: ObservableObject {
         if !profiles.contains(where: { $0.username == profile.username }) { profiles.append(profile) }
         selectedUsername = profile.username; persist()
     }
-    func saveLocal(_ profile: PublicProfile, replacing old: String? = nil, privateProfile: Bool = false) {
+    @discardableResult func saveLocal(_ profile: PublicProfile, replacing old: String? = nil, privateProfile: Bool = false, activate: Bool = false) -> Bool {
+        let previous = archive()
         if let old, old != profile.username {
             overrides.removeValue(forKey: old); directory.removeValue(forKey: old); profiles.removeAll { $0.username == old }
             if privateProfiles.remove(old) != nil { privateProfiles.insert(profile.username) }
@@ -73,7 +74,9 @@ final class AccountStore: ObservableObject {
         if privateProfile { privateProfiles.insert(profile.username) }
         overrides[profile.username] = profile
         if !profiles.contains(where: { $0.username == profile.username }) { profiles.append(profile) }
-        persist()
+        if activate { selectedUsername = profile.username }
+        guard persist() else { apply(previous); return false }
+        return true
     }
     func archive() -> AccountArchive {
         AccountArchive(profiles: profiles, directory: directory, overrides: overrides, selected: selectedUsername,
@@ -101,7 +104,7 @@ final class AccountStore: ObservableObject {
     static func isPublicHandle(_ name: String) -> Bool {
         name.range(of: #"^[a-z0-9._]{1,30}$"#, options: .regularExpression) != nil
     }
-    private func persist() {
+    @discardableResult private func persist() -> Bool {
         studio.saveArchive(archive(), name: "accounts.json")
     }
 }
