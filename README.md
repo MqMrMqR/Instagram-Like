@@ -1,8 +1,8 @@
 # Instagram-replica
 
-SwiftUI · iPhone · iOS 17+
+SwiftUI · iPhone · iOS 17+ · [MIT for source code](#license)
 
-An unofficial SwiftUI study of Instagram for iPhone. Switch between local accounts, edit both sides of a chat, put Notes on a map and see your post count change as you publish. The demo runs offline without a login, API key or server.
+An unofficial Instagram UI clone for iPhone built with SwiftUI. Explore Reels, Stories, DMs, Notes and an offline map. Switch between local profiles, edit both sides of a chat and watch the post count update when you publish. The demo runs offline without a login, API key or server.
 
 **[Download the iPhone IPA](https://github.com/MqMrMqR/Instagram-replica/releases/latest/download/Instagram-replica.ipa)** · [Release notes](https://github.com/MqMrMqR/Instagram-replica/releases/latest) · [Contribute](#contribute)
 
@@ -113,8 +113,10 @@ xcrun python3 Scripts/package_ipa.py build ../Instagram-replica.ipa
 xcrun python3 Scripts/package_ipa.py check ../Instagram-replica.ipa
 ```
 
-## Credits and reuse
+## License
 
-The repository currently has no general code license. Please ask before redistributing the code.
+The [MIT License](LICENSE) covers the original source code, including the Swift app, scripts and tests. Keep the copyright and license notices with copies or substantial portions of the code.
 
-This independent UI study has no affiliation with Instagram or Meta. Some controls simulate interactions locally. See [Asset sources](ASSET_SOURCES.md) for artwork, demo media and map credits. Review redistribution rights before reusing any third-party material.
+**Images, photos, screenshots, videos, logos, icons, wordmarks and other artwork are excluded.** The code license grants no trademark rights. See [Asset sources](ASSET_SOURCES.md) for the terms and credits for media, branding and map data. Before distributing a fork or an IPA, check your rights to each asset or replace it with one you can use.
+
+This independent educational project is unaffiliated with Instagram and Meta. Neither company endorses or sponsors it.

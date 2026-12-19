@@ -1,6 +1,8 @@
 # Asset sources
 
-This is an independent UI study. The inclusion of media or artwork does not grant permission to redistribute it. Review the relevant rights before publishing or reusing the assets.
+The project's [MIT License](LICENSE) covers the original source code only. It excludes images, photos, screenshots, videos, logos, icons, wordmarks and other artwork, including the files in `InstagramLike/Assets.xcassets`, `InstagramLike/Media` and `Preview`, and the release videos. Map data follows the separate terms linked below. All trademarks belong to their respective owners.
+
+Including an asset in this repository or a release grants no permission to redistribute it. Check the applicable terms or replace the asset before sharing your own build.
 
 ## Demo media
 
