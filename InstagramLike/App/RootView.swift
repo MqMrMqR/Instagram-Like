@@ -19,13 +19,19 @@ struct RootView: View {
     @StateObject private var session = PreviewSession()
 
     var body: some View {
-        PreviewRootContent(accounts: session.accounts, social: session.social)
+        // Measure the top edge outside the navigation stack. Its child safe area
+        // can briefly collapse when a keyboard or a pushed chat is dismissed.
+        GeometryReader { root in
+            PreviewRootContent(accounts: session.accounts, social: session.social,
+                               safeTopY: root.frame(in: .global).minY)
+        }
     }
 }
 
 private struct PreviewRootContent: View {
     @ObservedObject var accounts: AccountStore
     let social: PreviewSocialStore
+    let safeTopY: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var tab: AppTab = .home
     @State private var toast: String?
@@ -39,12 +45,11 @@ private struct PreviewRootContent: View {
                 let compact = feed.isCompact(tab)
                 let keyboard = window.safeAreaInsets.bottom > 90
                 let bottom = keyboard ? CGFloat.zero : window.safeAreaInsets.bottom
-                let top = window.safeAreaInsets.top
                 ZStack(alignment: .bottom) {
                     Palette.background.ignoresSafeArea()
                     ZStack {
                         MainTabPages(selection: $tab, atRoot: router.path.isEmpty && !feed.creating,
-                                 commentsVisible: comments.post != nil, top: top)
+                                 commentsVisible: comments.post != nil, safeTopY: safeTopY)
                         .id(accounts.current.username)
                         .transition(reduceMotion ? .identity : .asymmetric(insertion: .move(edge: .trailing), removal: .move(edge: .leading)))
                     }.animation(reduceMotion ? nil : Motion.account, value: accounts.current.username)
