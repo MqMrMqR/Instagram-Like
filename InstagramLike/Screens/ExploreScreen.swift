@@ -281,7 +281,7 @@ struct ExploreScreen: View {
     }
     private func account(_ profile: PublicProfile, follow: Bool = false) -> some View {
         let following = studio.follows(profile.username, owner: owner)
-        let caption = [profile.name, following ? "Following" : profile.followers.map { $0 + " followers" }]
+        let caption = [profile.name, following ? "Following" : FeedNumber.engagement(studio.counts(profile).followers) + " followers"]
             .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
         return HStack(spacing: 12) {
             Button {

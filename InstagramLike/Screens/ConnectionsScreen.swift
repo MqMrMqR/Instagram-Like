@@ -13,9 +13,9 @@ struct ConnectionsScreen: View {
     private var owner: String { username ?? accounts.current.username }
     private var isOwn: Bool { owner == accounts.current.username }
     private var tabs: [(Int, String)] {
-        let profile = accounts.profile(for: owner)
-        let followers = "\(profile?.followers ?? "—") \(isOwn ? "followers" : "Followers")"
-        let following = "\(profile?.following ?? "—") \(isOwn ? "following" : "Following")"
+        let counts = accounts.profile(for: owner).map { studio.counts($0) } ?? studio.localCounts(owner)
+        let followers = "\(FeedNumber.engagement(counts.followers)) \(isOwn ? "followers" : "Followers")"
+        let following = "\(FeedNumber.engagement(counts.following)) \(isOwn ? "following" : "Following")"
         if isOwn { return [(0, followers), (1, following), (2, "Subscriptions"), (3, "Flagged")] }
         let mutual = studio.connectionHandles(username: owner, selection: 2, viewer: accounts.current.username).count
         return [(2, "\(mutual) Mutual"), (0, followers), (1, following), (3, "For you")]

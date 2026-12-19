@@ -5,7 +5,7 @@ struct DashboardScreen: View {
     @EnvironmentObject private var accounts: AccountStore
     @ObservedObject private var studio = PreviewStudio.shared
     private var report: DashboardSettings {
-        studio.preferences(username).dashboard ?? .initial(followers: accounts.profile(for: username)?.followers, posts: studio.posts(at: "profile", username: username))
+        studio.preferences(username).dashboard ?? .initial(followers: studio.followerNumber(username, accounts: accounts), posts: studio.posts(at: "profile", username: username))
     }
     var body: some View {
         VStack(spacing: 0) {
@@ -73,7 +73,7 @@ struct InsightsScreen: View {
     @State private var weekday = 0
     @State private var selectedPost: DemoPost?
     private var report: DashboardSettings {
-        studio.preferences(username).dashboard ?? .initial(followers: accounts.profile(for: username)?.followers, posts: studio.posts(at: "profile", username: username))
+        studio.preferences(username).dashboard ?? .initial(followers: studio.followerNumber(username, accounts: accounts), posts: studio.posts(at: "profile", username: username))
     }
     private var posts: [StudioPost] {
         let visible = studio.state.posts.filter { studio.state.showSamples || $0.isSample != true }

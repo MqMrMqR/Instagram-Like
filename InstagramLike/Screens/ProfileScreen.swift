@@ -155,7 +155,9 @@ struct ProfileIdentity<Portrait: View>: View {
     var otherUnread = false
     let onMetric: (Int) -> Void
     @ViewBuilder var portrait: () -> Portrait
+    @ObservedObject private var studio = PreviewStudio.shared
     var body: some View {
+        let counts = studio.counts(profile)
         HStack(alignment: .center, spacing: 21.4) {
             portrait().frame(width: 86, alignment: .bottom)
                 // Keep the name and counts near the photo when a taller note
@@ -187,9 +189,9 @@ struct ProfileIdentity<Portrait: View>: View {
                 }.frame(height: 18).padding(.top, 7)
                 GeometryReader { geometry in
                     HStack(spacing: 0) {
-                        metric(profile.posts ?? "—", "posts", 0).frame(width: geometry.size.width * 0.295, alignment: .leading)
-                        metric(profile.followers ?? "—", "followers", 1).frame(width: geometry.size.width * 0.373, alignment: .leading)
-                        metric(profile.following ?? "—", "following", 2).frame(maxWidth: .infinity, alignment: .leading)
+                        metric(FeedNumber.engagement(counts.posts), "posts", 0).frame(width: geometry.size.width * 0.295, alignment: .leading)
+                        metric(FeedNumber.engagement(counts.followers), "followers", 1).frame(width: geometry.size.width * 0.373, alignment: .leading)
+                        metric(FeedNumber.engagement(counts.following), "following", 2).frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }.frame(height: 37).padding(.top, 7.5)
             }.frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, switchAccount == nil ? 3 : 1)

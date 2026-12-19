@@ -7,6 +7,7 @@ struct DashboardEditor: View {
     @ObservedObject private var studio = PreviewStudio.shared
     @State private var draft = DashboardSettings()
     @State private var loaded = false
+    @State private var saved = false
     @State private var preset = DashboardSettings.presets[0]
     @State private var notice: String?
     @State private var error: String?
@@ -14,9 +15,9 @@ struct DashboardEditor: View {
         Form {
             Section {
                 Picker("Preset", selection: $preset) { ForEach(DashboardSettings.presets, id: \.self) { Text($0).tag($0) } }
-                LabeledContent("Profile followers", value: accounts.profile(for: username)?.followers ?? "0")
+                LabeledContent("Profile followers", value: studio.followerNumber(username, accounts: accounts))
                 Button("Apply Preset") {
-                    draft = .preset(preset, followers: accounts.profile(for: username)?.followers, posts: studio.posts(at: "profile", username: username), now: draft.endDate)
+                    draft = .preset(preset, followers: studio.followerNumber(username, accounts: accounts), posts: studio.posts(at: "profile", username: username), now: draft.endDate)
                     notice = "\(preset) applied to this draft. Save to keep your changes."
                 }
                 if let notice { Text(notice).font(.caption).foregroundStyle(.secondary) }
@@ -42,7 +43,7 @@ struct DashboardEditor: View {
             }
             Section("Audience") {
                 DashboardCountField(title: "Followers", value: $draft.followerCount)
-                Button("Use Profile Follower Count") { draft.followerCount = DashboardSettings.parseFollowers(accounts.profile(for: username)?.followers) }
+                Button("Use Profile Follower Count") { draft.followerCount = DashboardSettings.parseFollowers(studio.followerNumber(username, accounts: accounts)) }
                 DashboardPercentField(title: "Follower change (%)", value: $draft.followerChangePercent, signed: true)
                 DashboardPercentField(title: "Women (%)", value: $draft.womenPercent)
                 LabeledContent("Men", value: DashboardStyle.percent(100 - draft.womenPercent))
@@ -66,17 +67,20 @@ struct DashboardEditor: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Save") { save() } }
                 ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Done") { KeyboardDismissal.dismiss() } }
             }.scrollDismissesKeyboard(.interactively)
+            .alert("Dashboard saved", isPresented: $saved) { Button("Done") { dismiss() } }
             .onAppear {
                 guard !loaded else { return }; loaded = true
-                draft = studio.preferences(username).dashboard ?? .initial(followers: accounts.profile(for: username)?.followers, posts: studio.posts(at: "profile", username: username))
+                draft = studio.preferences(username).dashboard ?? .initial(followers: studio.followerNumber(username, accounts: accounts), posts: studio.posts(at: "profile", username: username))
             }
     }
     private func save() {
         guard draft.isValid else { error = "Use non-negative counts up to 1 trillion, percentages from 0 to 100, and unique daily dates. Check that every age and location has a name."; return }
         var prefs = studio.preferences(username)
         prefs.dashboard = draft
-        studio.setPreferences(prefs, for: username)
-        KeyboardDismissal.dismiss(); dismiss()
+        guard studio.setPreferences(prefs, for: username) else {
+            error = studio.errorMessage ?? "Could not save these settings."; return
+        }
+        KeyboardDismissal.dismiss(); saved = true
     }
 }
 private struct DashboardCountField: View {
