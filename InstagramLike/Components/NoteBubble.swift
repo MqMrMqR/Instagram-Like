@@ -78,7 +78,7 @@ struct NoteBubble: View {
                 .padding(.horizontal, 7).frame(width: 69, height: 42))
                 .padding(.top, 4)
         }
-        .foregroundStyle(tone == .charcoal ? Palette.muted : tone.ink)
+        .foregroundStyle(note.isEmpty && tone == .charcoal ? Palette.muted : tone.ink)
     }
 
     private var regularText: some View {

@@ -7,9 +7,12 @@ struct MainTabPages: View {
     @Binding var selection: AppTab
     var atRoot: Bool
     var commentsVisible: Bool
-    var top: CGFloat = 0
+    let safeTopY: CGFloat
     var body: some View {
         GeometryReader { viewport in
+            // Convert the window's safe edge to this stationary viewport once
+            // for all pages, even if the stack already applied part of the inset.
+            let top = max(0, safeTopY - viewport.frame(in: .global).minY)
             TabView(selection: $selection) {
                 page(viewport.size) {
                     HomeScreen(isActive: selection == .home && atRoot && !commentsVisible, headerInset: top)
